@@ -1,0 +1,92 @@
+from unittest.mock import patch
+import test_site
+import server
+
+class PulseTests(test_site.unittest.TestCase):
+    setUp=test_site.SiteTest.setUp
+    post=test_site.SiteTest.post
+    state=test_site.SiteTest.state
+    administrator=test_site.SiteTest.administrator
+    pay=test_site.SiteTest.pay
+
+    def public_event(self,price=0):
+        self.admin=self.administrator()
+        paid=self.pay()
+        with patch('server.gateway',return_value=paid):
+            self.post(self.user,'verify')
+        self.post(self.user,'create',dict(self.event,date=server.now()+100000,private=True,lat=55.75,lng=37.6,
+            promo='HELLO',vip=price*2,price=price))
+        self.post(self.admin,'approve',dict(id=1))
+        self.post(self.guest,'register',dict(self.payload,email='buyer@example.org'))
+        public=self.state(self.guest)['events'][0]
+        self.assertIsNone(public['lat'])
+        self.assertNotIn('promo',public)
+        self.assertNotEqual(public['place'],'Лофт')
+
+    def test_guest_pass(self):
+        self.public_event()
+        self.post(self.guest,'company',dict(id=1),409)
+        self.post(self.guest,'join',dict(id=1))
+        self.post(self.guest,'company',dict(id=1))
+        event=self.state(self.guest)['events'][0]
+        self.assertEqual(event['place'],'Лофт')
+        self.assertEqual(event['group'],['Аня'])
+        self.assertNotIn('group',self.state(self.admin)['events'][0])
+        scan=dict(id=1,code=event['ticket'])
+        self.post(self.admin,'scan',scan,403)
+        self.post(self.user,'scan',scan)
+        self.post(self.user,'scan',scan,409)
+        self.post(self.guest,'leave',dict(id=1))
+        self.assertTrue(self.state(self.guest)['events'][0]['used'])
+        self.post(self.guest,'report',dict(id=1,reason='test'))
+        self.assertEqual(len(self.state(self.admin)['reports']),1)
+        with patch('server.now',return_value=server.now()+200000):
+            self.post(self.guest,'rate',dict(id=1,stars=5))
+            self.post(self.user,'story',dict(id=1,body='Вечер прошёл отлично'))
+            self.assertFalse(self.state(self.guest)['stories'])
+            self.post(self.admin,'publishStory',dict(id=1))
+            self.assertEqual(len(self.state(self.guest)['stories']),1)
+
+    def test_vip_refund(self):
+        self.public_event(500)
+        self.post(self.guest,'pay',dict(event=1,tier='Early Bird'),409)
+        self.post(self.guest,'pay',dict(event=1,tier='VIP',promo='wrong'),400)
+        with patch('server.gateway',return_value=dict(test=True,id='demo',confirmation={'confirmation_url':'https://example.org/pay'})) as create:
+            self.post(self.guest,'pay',dict(event=1,tier='VIP',promo='hello'))
+            payload=create.call_args.kwargs['json']
+            self.assertEqual(payload['amount']['value'],'900.00')
+        with patch('server.gateway',return_value=dict(payload,test=True,id='demo',status='succeeded',paid=True)):
+            self.post(self.guest,'verify',dict(event=1))
+        self.post(self.guest,'refund',dict(id=1))
+        oid=self.state(self.admin)['refunds'][0]['id']
+        with patch('server.gateway',return_value=dict(id='demo',refunded_amount=payload['amount'])):
+            self.post(self.admin,'refundCheck',dict(order=oid))
+        self.assertEqual(self.state(self.user)['events'][0]['remaining'],1)
+        self.assertIsNone(self.state(self.guest)['events'][0]['ticket'])
+
+    def test_email(self):
+        with patch.dict('os.environ',{'SMTP_HOST':'example.org','SMTP_FROM':'no-reply@example.org'}),patch('server.smtplib.SMTP_SSL') as transport:
+            app=server.create_app(dict(DATABASE=self.app.config['DATABASE'],DEMO=False))
+            client=app.test_client()
+            info=dict(purpose='reset',email=self.payload['email'])
+            self.post(client,'sendmail',info)
+            msg=transport.return_value.__enter__.return_value.send_message.call_args.args[0]
+            info.update(token=msg.get_content().split()[-1],password='fresh-password')
+            self.post(client,'reset',info)
+            self.post(client,'reset',info,400)
+            self.post(client,'login',info)
+
+    def test_chat(self):
+        self.public_event()
+        path='/chat/1'
+        def post(client,**d):
+            return client.post(path,json=d,headers={'X-Tusa':'2'})
+        self.assertEqual(self.guest.get(path).status_code,403)
+        self.post(self.guest,'join',dict(id=1))
+        mid=post(self.guest,body='Привет').get_json()['items'][0]['id']
+        self.assertEqual(self.state(self.user)['events'][0]['unread'],1)
+        self.assertEqual(post(self.guest,id=mid,op='delete').status_code,403)
+        self.assertTrue(post(self.user,id=mid,op='pin').get_json()['items'][0]['pinned'])
+        self.assertFalse(post(self.user,id=mid,op='delete').get_json()['items'])
+        self.post(self.guest,'leave',dict(id=1))
+        self.assertEqual(self.guest.get(path).status_code,403)
