@@ -1,0 +1,62 @@
+body{background:#08090d;--light:#1c1c25;isolation:isolate}
+#sky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+#sky:before,#sky:after{content:'';position:absolute;inset:0}
+#offline{background:#0005;font-size:11px;color:#ddd}
+#themes{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto 0}
+#themes button{font-size:13px;border-radius:20px;padding:8px 18px;background:#ffffff10;color:#eee}
+#themes button.current{background:var(--accent);color:#110f1c}
+header{padding-top:14px}
+#page:has(.hero){display:flex;flex-direction:column}
+.hero{margin-top:20px;order:-1}
+.frame{box-shadow:inset 0 0 0 1px #fff3}
+.frame h1,.frame h2{line-height:1.04}
+.frame .cta{color:#111}
+.city select{background:transparent}
+.days button.has,.feed .open,.tools select,#exact,.search,#account{background:#ffffff0e;backdrop-filter:blur(16px);border:1px solid #ffffff14}
+#query{background:none}
+.days button.on,.modes .active{border-color:var(--accent);background:#ffffff14}
+body[data-look=Neon]{--accent:#bcff44}
+[data-look=Neon] #sky:before{inset:-22%;background:radial-gradient(ellipse at 18% 34%,#6230cd99,transparent 36%),radial-gradient(ellipse at 82% 65%,#4cc43055,transparent 37%);animation:drift 12s ease-in-out infinite alternate}
+[data-look=Neon] #sky:after{background:repeating-radial-gradient(ellipse at 75% -70%,transparent 0 26px,#ffffff09 27px,transparent 28px)}
+[data-look=Neon] .primary,[data-look=Neon] .frame .cta,[data-look=Neon] nav [data-do=create]{box-shadow:0 0 24px #a4ff3344}
+[data-look=Neon] .hero{grid-template-columns:1.6fr 1fr}
+[data-look=Neon] .feed .open:hover{border-color:var(--accent)}
+@keyframes drift{to{transform:translate(8%,-10%) rotate(9deg)}}
+body[data-look=Night]{--accent:#ffac73;--light:#2c2020;--bg:#181112}
+[data-look=Night] #sky:before{background:url(posters.webp) 100% 1% / max(202vw,452vh) auto;filter:saturate(.85)}
+[data-look=Night] #sky:after{background:linear-gradient(#0b0709ee,#210c11a6 43%,#110b0ef5)}
+[data-look=Night] .frame,[data-look=Night] .feed .open,[data-look=Night] .art{border-radius:8px}
+[data-look=Night] .frame h1,[data-look=Night] .title h2,[data-look=Night] .stamp{font-family:Georgia,serif;font-weight:400;font-style:italic;letter-spacing:-.04em}
+[data-look=Night] .frame:nth-child(2){display:none}
+[data-look=Night] .hero{grid-template-columns:1fr}
+[data-look=Night] .frame{min-height:385px;padding:38px;flex-basis:100%}
+[data-look=Night] .frame h1{font-size:clamp(39px,6vw,86px)}
+[data-look=Night] .frame .cta{border-radius:6px}
+[data-look=Night] .feed .grid{grid-template-columns:1fr}
+[data-look=Night] .feed .open{grid-template-columns:170px 1fr}
+[data-look=Night] .feed strong{font-size:25px}
+body[data-look=Space]{--accent:#8af5ff;--light:#202038;background:#07071b}
+[data-look=Space] #sky:before{background:radial-gradient(circle at 85% 40%,#4046a8aa,transparent 38%),radial-gradient(circle at 8% 85%,#561770aa,transparent 34%)}
+[data-look=Space] #sky:after{background:radial-gradient(1px 1px at 32% 20%,white,transparent),radial-gradient(2px 2px at 72% 54%,#bdbaff,transparent),radial-gradient(1px 1px at 14% 30%,white,transparent);background-size:71px 93px,149px 149px,103px 127px;animation:stars 36s linear infinite}
+@keyframes stars{to{transform:translateY(-80px)}}
+[data-look=Space] #sky i{position:absolute;width:38vw;height:38vw;right:-12%;top:5%;border-radius:50%;background:radial-gradient(circle at 32% 22%,#8cddff,#554aba 30%,#100c3d 58%,#07071b 67%,#8d70fc);box-shadow:0 0 80px #7452ff77}
+[data-look=Space] #sky i:before{content:'';position:absolute;inset:35% -35%;border:5px solid #78faff95;border-radius:50%;transform:rotate(-30deg);box-shadow:0 0 28px #68dcff77}
+[data-look=Space] .hero{order:0;grid-template-columns:1fr 1fr}
+[data-look=Space] .frame{border-radius:36px;border:1px solid #94eeff77}
+[data-look=Space] .frame h1,[data-look=Space] .frame h2{font-size:clamp(34px,4vw,60px)}
+[data-look=Space] .title h2{text-transform:uppercase;letter-spacing:.03em}
+[data-look=Space] .feed .open{display:block;padding:14px;border-radius:25px}
+[data-look=Space] .feed .art{aspect-ratio:2.4;margin-bottom:12px}
+[data-look=Space] .feed strong{margin:8px 0}
+[data-look=Space] .feed .save{top:22px;right:22px}
+@media(max-width:760px){
+.hero{margin:10px 0 0}
+[data-look=Night] .frame{min-height:330px;padding:22px}
+[data-look=Night] .feed .open{grid-template-columns:32% 1fr}
+[data-look=Night] .feed strong{font-size:18px}
+[data-look=Space] #sky i{width:63vw;height:63vw;right:-23%;top:14%}
+[data-look=Space] .title h2{font-size:19px}
+[data-look=Space] .feed .art{height:auto}
+[data-look=Space] .hero{margin-top:0}
+#themes button{padding:7px 16px}
+}
