@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}TUSA VIP — Главная{% endblock %}
+
+{% block content %}
+
+<!-- HERO СЕКЦИЯ -->
+<section class="hero fade-in">
+    <div class="container">
+        <h1 class="holo-text">Твоя ночь начинается здесь</h1>
+        <p class="parallax" data-speed="1">Билеты на лучшие вечеринки России. Создавай свои события с премиум-подпиской.</p>
+        
+        <div class="btn-group">
+            <a href="{{ url_for('parties') }}" class="btn btn-primary parallax" data-speed="0.8">Найти вечеринку</a>
+            <a href="{{ url_for('register_step1') }}" class="btn btn-outline parallax" data-speed="0.8">Стать организатором</a>
+        </div>
+        
+        <p class="small-text">🎟 Билеты приходят сразу после оплаты</p>
+        
+        <div class="badge-list">
+            <span class="badge">🔥 50+ событий</span>
+            <span class="badge">⭐ 4.8 рейтинг</span>
+            <span class="badge">🔒 Безопасная оплата</span>
+        </div>
+    </div>
+</section>
+
+<!-- БЛИЖАЙШИЕ СОБЫТИЯ -->
+<section class="fade-in fade-in-delay-1">
+    <div class="container">
+        <h2> Ближайшие события</h2>
+        
+        <div class="grid-3">
+            {% if parties %}
+                {% for party in parties[:3] %}
+                <div class="card event-card-modern parallax" data-speed="0.5">
+                    <div class="premium-badge">PREMIUM</div>
+                    <h3>{{ party.title }}</h3>
+                    <p>📅 {{ party.date }}</p>
+                    <p>📍 {{ party.location or "Москва" }}</p>
+                    <div class="price">{{ party.price }}₽</div>
+                    <a href="{{ url_for('party_detail', party_id=party.id) }}" class="btn btn-primary">Купить билет</a>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="card event-card-modern parallax" data-speed="0.5">
+                    <div class="premium-badge">PREMIUM</div>
+                    <h3>NEON NIGHT</h3>
+                    <p>📅 15 мая 2026</p>
+                    <p>📍 Клуб "Космос"</p>
+                    <div class="price">2500₽</div>
+                    <a href="#" class="btn btn-primary">Купить билет</a>
+                </div>
+                <div class="card event-card-modern parallax" data-speed="0.5">
+                    <div class="premium-badge">PREMIUM</div>
+                    <h3>ROOFTOP SUNSET</h3>
+                    <p>📅 20 мая 2026</p>
+                    <p>📍 Sky Lounge</p>
+                    <div class="price">3500₽</div>
+                    <a href="#" class="btn btn-primary">Купить билет</a>
+                </div>
+                <div class="card event-card-modern parallax" data-speed="0.5">
+                    <div class="premium-badge">PREMIUM</div>
+                    <h3>DEEP HOUSE</h3>
+                    <p>📅 25 мая 2026</p>
+                    <p>📍 Secret Location</p>
+                    <div class="price">2000₽</div>
+                    <a href="#" class="btn btn-primary">Купить билет</a>
+                </div>
+            {% endif %}
+        </div>
+        
+        <div style="text-align: center; margin-top: 40px;">
+            <a href="{{ url_for('parties') }}" class="btn btn-outline">Смотреть все события →</a>
+        </div>
+    </div>
+</section>
+
+<!-- ГАЛЕРЕЯ АТМОСФЕРЫ -->
+<section class="gallery fade-in fade-in-delay-2">
+    <div class="container">
+        <h2> Атмосфера в кадрах</h2>
+        
+        <div class="gallery-grid">
+            <div class="gallery-item gallery-item-1 parallax" data-speed="0.3">
+                <div class="gallery-overlay"></div>
+                <div class="gallery-text">
+                    <div class="gallery-icon">🎧</div>
+                    <p>Танцпол в движении</p>
+                </div>
+            </div>
+            
+            <div class="gallery-item gallery-item-2 parallax" data-speed="0.3">
+                <div class="gallery-overlay"></div>
+                <div class="gallery-text">
+                    <div class="gallery-icon">✨</div>
+                    <p>Световое шоу</p>
+                </div>
+            </div>
+            
+            <div class="gallery-item gallery-item-3 parallax" data-speed="0.3">
+                <div class="gallery-overlay"></div>
+                <div class="gallery-text">
+                    <div class="gallery-icon">🥂</div>
+                    <p>VIP зона</p>
+                </div>
+            </div>
+            
+            <div class="gallery-item gallery-item-4 parallax" data-speed="0.3">
+                <div class="gallery-overlay"></div>
+                <div class="gallery-text">
+                    <div class="gallery-icon">🎶</div>
+                    <p>DJ сет</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ПРЕМИУМ ПОДПИСКА -->
+<section class="fade-in fade-in-delay-3">
+    <div class="container">
+        <div class="grid-2">
+            <div class="card parallax" data-speed="0.4">
+                <span class="feature-icon">👑</span>
+                <h3>Базовый</h3>
+                <p>Покупай билеты на любые события</p>
+                <div class="price">Бесплатно</div>
+                <a href="{{ url_for('register_step1') }}" class="btn btn-outline">Начать</a>
+            </div>
+            
+            <div class="card parallax" data-speed="0.4">
+                <span class="feature-icon">💎</span>
+                <h3>VIP Организатор</h3>
+                <p>Создавай свои вечеринки и зарабатывай</p>
+                <div class="price">499₽/мес</div>
+                <a href="{{ url_for('register_step1') }}" class="btn btn-primary">Попробовать</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ОТЗЫВЫ -->
+<section class="fade-in">
+    <div class="container">
+        <h2> Что говорят тусовщики</h2>
+        
+        <div class="reviews-placeholder parallax" data-speed="0.3">
+            <p>🔥 "Лучший сервис для покупки билетов! Всё быстро и удобно."</p>
+            <p>— Анна, Москва</p>
+            <div style="margin-top: 30px;">
+                <a href="#" class="btn btn-primary">Оставить отзыв</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA БЛОК -->
+<section>
+    <div class="container">
+        <div class="cta-block">
+            <h2>Готов зажигать?</h2>
+            <p style="margin-bottom: 30px; font-size: 1.2rem;">Присоединяйся к TUSA VIP и получи доступ к лучшим вечеринкам</p>
+            <div class="btn-group">
+                <a href="{{ url_for('register_step1') }}" class="btn btn-primary">Зарегистрироваться</a>
+                <a href="{{ url_for('parties') }}" class="btn btn-outline">Смотреть события</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
