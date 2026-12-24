@@ -13,6 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     script = 'const DEMO='+json.dumps(state, ensure_ascii=False)+';\n'
     script += Path('offline.js').read_text(encoding='utf8')+'\n'+Path('app.js').read_text(encoding='utf8')
     html = Path('index.html').read_text(encoding='utf8')
+    html=html.replace('<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png">','')
     html = html.replace('<script src="app.js"></script>', '<script>'+script+'</script>')
     html = html.replace('url(posters.webp)', 'url(data:image/webp;base64,'+
                         base64.b64encode(Path('posters.webp').read_bytes()).decode()+')')
@@ -22,4 +23,4 @@ with tempfile.TemporaryDirectory() as tmp:
         html=html.replace('<script src="assets/'+name+'.js"></script>', '<script>'+js+'\n</script>')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v8.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v13.html').write_text(html,encoding='utf8')

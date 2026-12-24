@@ -271,7 +271,7 @@ body[data-look=Neon]{--accent:#bcff44}
 #sky{background:radial-gradient(ellipse 66% 64% at 0% 12%,#6230cd6b,transparent),radial-gradient(ellipse 62% 66% at 100% 78%,#4cc43038,transparent)}
 @media(max-width:760px){.hero{margin:12px 0 0}}
 .posterFile{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;z-index:-2}
-#messages{max-height:45vh;overflow:auto}
+dialog:has(#messages){animation:none;overflow-anchor:none}#messages{height:36dvh;overflow:auto}#replyPreview[hidden]{display:none}
 .msg{background:var(--light);padding:12px;border-radius:13px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.mine{background:#253323;margin-left:20px}
 .msg button{padding:4px;font-size:12px}
@@ -281,8 +281,27 @@ body[data-look=Neon]{--accent:#bcff44}
 @media(max-width:760px){nav{justify-content:space-between}nav button{font-size:12px}nav [data-do=create]{padding:9px}#dock{background:#0b0f1cf5}}
 .accountRow{display:flex;align-items:center;gap:6px}#bell{padding:10px;gap:3px;color:var(--accent)}#bell[hidden]{display:none}
 @media(max-width:550px){.accountRow:has(#bell:not([hidden])) #account span{display:none}#account:has(.avatar){padding:4px}}
-</style>
-</head>
+.eventStat{display:grid;gap:6px;margin:18px 0}.eventStat button{text-align:left;overflow-wrap:anywhere;padding:0}.eventStat progress{width:100%;accent-color:var(--accent)}blockquote{border-left:3px solid var(--accent);margin:8px 0;padding:6px 12px;background:#ffffff0a;overflow-wrap:anywhere}#replyPreview{white-space:normal;overflow-wrap:anywhere}.modes{flex-wrap:wrap}
+[hidden]{display:none!important}
+.slideImage{width:100%;border-radius:16px;margin:6px 0}#page:empty{min-height:45vh;background:linear-gradient(110deg,#161821,#262637,#161821);border-radius:24px}
+#steps{width:100%;height:7px;accent-color:var(--accent);margin:10px 0 16px}
+#stepTitle,#roomInfo small{color:var(--accent)}
+#review{overflow-wrap:anywhere}
+#draftState,#roomInfo button{font-size:13px}
+#roomInfo{padding:8px 0;flex-wrap:wrap}
+.profile[data-frame] .avatar{animation:none}
+.profile[data-frame=gold] .avatar{box-shadow:0 0 0 4px #ffcd66,0 0 25px #f5984766}
+.profile[data-frame=ice] .avatar{box-shadow:0 0 0 4px #91eaff,0 0 25px #5cabff88}
+.profile[data-frame=pulse] .avatar{box-shadow:0 0 0 4px var(--accent),0 0 26px #a4ff3399}
+.ticket{background:linear-gradient(125deg,#203025,#171b26);border:1px solid #bafa7666;padding:22px}
+.ticket canvas,.ticket img{border-radius:12px}
+@media(prefers-reduced-motion:no-preference){
+ .open,.frame{transition:transform .2s,box-shadow .2s}
+ .open:hover{transform:translateY(-3px);box-shadow:0 8px 24px #0005}
+ #content form section:not([hidden]){animation:appear .18s}
+}
+#chatForm{flex-wrap:wrap}#chatForm details{width:100%}.msg button{margin:4px;overflow-wrap:anywhere}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:20px 0}.metrics>div{background:var(--light);padding:16px;border-radius:16px}.metrics h3{color:var(--accent)}.galleryShot{display:block;width:100%;border-radius:14px;margin-bottom:14px}</style>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
 <div id="offline" hidden>Деморежим • данные только в браузере • без списаний</div>
 <header>
