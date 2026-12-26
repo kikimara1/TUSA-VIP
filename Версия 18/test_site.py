@@ -48,6 +48,30 @@ class SiteTest(unittest.TestCase):
             return dict(id=remote,metadata=create.call_args.kwargs['json']['metadata'],
                         amount=dict(currency='RUB',value='499.00'),status='succeeded',paid=True,test=True)
 
+    def test_login_after_restart(self):
+        import sqlite3
+        from werkzeug.security import check_password_hash
+        uid = self.state(self.user)['me']['id']
+        cookie = self.app.config['SESSION_COOKIE_NAME']
+        previous = self.user.get_cookie(cookie).value
+        self.post(self.user, 'logout')
+        path = self.app.config['DATABASE']
+        db = sqlite3.connect(path)
+        try:
+            stored = db.execute('SELECT password FROM users WHERE id=?', (uid,)).fetchone()[0]
+            self.assertNotEqual(stored, self.payload['password'])
+            self.assertTrue(check_password_hash(stored, self.payload['password']))
+        finally:
+            db.close()
+        restarted = create_app(dict(DATABASE=path, TESTING=True, DEMO=False, TEST_SHOP=True))
+        client = restarted.test_client()
+        client.set_cookie(cookie, previous)
+        self.assertIsNone(self.state(client)['me'])
+        self.post(client, 'login', dict(self.payload, password='wrong-password'), 401)
+        self.assertIsNone(self.state(client)['me'])
+        self.post(client, 'login', self.payload)
+        self.assertEqual(self.state(client)['me']['id'], uid)
+
     def test_profile_login(self):
         self.post(self.user,'logout')
         self.assertIsNone(self.state(self.user)['me'])
@@ -110,6 +134,8 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(response.status_code,200)
         self.assertEqual(expiry+30*DAY,self.state(self.user)['me']['until'])
         with patch('server.now',return_value=expiry+31*DAY):
+            self.post(self.user,'create',self.event,401)
+            self.post(self.user,'login',self.payload)
             self.post(self.user,'create',self.event,403)
 
     def test_moderation_and_capacity(self):

@@ -1,19 +1,65 @@
-// Only included in the separate demo, never served by the application.
-const storageKey='tusa-v13-demo'
-let local
-try{local=JSON.parse(localStorage.getItem(storageKey))}catch{}
-if(!local){
- const account={id:100,name:'Саша',city:'Москва',email:'demo@example.org',bio:'Люблю винил и вечеринки на крышах.',photo:null,color:'#b5ff60',cover:3,until:0}
- local={...DEMO,alerts:[],stories:[{id:1,title:'Пятница на виниле',body:'Начали с хауса и устроили обмен пластинками. Самым неожиданным треком вечера стал джазовый финал от гостя из Казани.',art:2,approved:true}],following:[],reports:[],refunds:[],account,me:null,orders:[],sales:[],users:[account]}
+// The standalone HTML keeps credentials separate from the simulated site state.
+function browserRecord(store,method,value){
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open('tusa-local-v18',1)
+  open.onupgradeneeded=()=>{
+   open.result.createObjectStore('accounts',{keyPath:'email'})
+   open.result.createObjectStore('profiles',{keyPath:'id'})
+  }
+  open.onerror=()=>reject(open.error)
+  open.onsuccess=()=>{
+   const db=open.result
+   const tx=db.transaction(store,method==='get'?'readonly':'readwrite')
+   const req=tx.objectStore(store)[method](value)
+   tx.oncomplete=()=>{db.close();resolve(req.result)}
+   tx.onabort=()=>{db.close();reject(tx.error)}
+  }
+ }).catch(e=>{
+  if(e.name==='ConstraintError')throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
+  throw Error('Браузер не смог сохранить или прочитать данные. Проверьте доступ к хранилищу и свободное место.')
+ })
+}
+async function verifier(password,salt){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits'])
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},key,256)
+ return Array.from(new Uint8Array(bits)).join('.')
+}
+async function openProfile(action,d){
+ if(!globalThis.crypto?.subtle)throw Error('Откройте скачанный HTML в обычном браузере или используйте HTTPS.')
+ const email=d.email.trim().toLowerCase()
+ let record=await browserRecord('accounts','get',email)
+ if(action==='register'){
+  if(record)throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
+  const salt=crypto.getRandomValues(new Uint8Array(16))
+  const id=1000+crypto.getRandomValues(new Uint32Array(1))[0]
+  record={email,id,name:d.name,salt,hash:await verifier(d.password,salt)}
+  await browserRecord('accounts','add',record)
+ }else if(!record||record.hash!==await verifier(d.password,record.salt)){
+  throw Error('Проверьте почту и пароль')
+ }
+ const saved=await browserRecord('profiles','get',record.id)
+ const profile=saved?.data??freshLocal()
+ if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id})
+ profile.me=profile.account
+ return profile
+}
+function freshLocal(){
+ let local
+ const account={id:100,name:'',city:'Москва',email:'',bio:'',photo:null,color:'#b5ff60',cover:3,until:0}
+ local={...structuredClone(DEMO),alerts:[],stories:[{id:1,title:'Пятница на виниле',body:'Начали с хауса и устроили обмен пластинками. Самым неожиданным треком вечера стал джазовый финал от гостя из Казани.',art:2,approved:true}],following:[],reports:[],refunds:[],account,me:null,orders:[],sales:[],users:[account]}
  local.events.forEach((e,i)=>{
   const t=new Date()
   t.setDate(t.getDate()+1+Math.floor(i/2))
   t.setHours([22,18,21,17,19,20,19,21,17,20][i],0,0,0)
   e.date=t.getTime();if(i===3)e.remaining=0
  })
+ return local
 }
-function simulate(action,d){
- const l=structuredClone(local)
+let local=freshLocal()
+async function simulate(action,d){
+ const signingIn=['register','login'].includes(action)
+ const l=signingIn?await openProfile(action,d):action==='logout'?freshLocal():structuredClone(local)
+ if(action&&!l.me&&action!=='logout')throw Error('Войдите в аккаунт')
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
@@ -46,7 +92,7 @@ function simulate(action,d){
   case 'demoPay':
    if(d.tier==='PRO')l.me.pro=Math.max(Date.now(),l.me.pro||0)+30*86400000
    l.me.until=Math.max(Date.now(),l.me.until)+30*86400000
-   l.orders.unshift({user:l.me.id,status:'paid',amount:d.tier==='PRO'?999:l.price,created:Date.now()})
+   l.orders.unshift({user:l.me.id,status:'paid',tier:d.tier,amount:d.tier==='PRO'?l.proPrice:l.price,created:Date.now()})
    l.sales=l.orders
    break
   case 'post':l.community??=[];l.community.push({id:Date.now(),event:e.id,body:d.body,name:l.me.name,photo:d.image});break
@@ -94,9 +140,11 @@ function simulate(action,d){
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
  }
  if(['join','demoBuy','queue'].includes(action))l.alerts.unshift({id:Date.now(),stamp:Date.now(),event:e.id,title:e.title,body:action==='queue'?'Вы в листе ожидания':'Билет получен'})
- if(l.me?.id===100)l.account=l.me
+ if(l.me?.id===l.account.id)l.account=l.me
  l.users=[l.account]
- try{localStorage.setItem(storageKey,JSON.stringify(l))}catch{notify('Изменения сохранятся только до закрытия страницы')}
+ if(l.me&&action&&!signingIn&&action!=='demoAdmin'&&action!=='demo'){
+  await browserRecord('profiles','put',{id:l.account.id,data:{...l,me:null}})
+ }
  local=l
  if(action==='scan')return {guest:l.me.name}
  const view=structuredClone(l)
