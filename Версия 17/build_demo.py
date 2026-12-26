@@ -18,9 +18,11 @@ with tempfile.TemporaryDirectory() as tmp:
     html = html.replace('url(posters.webp)', 'url(data:image/webp;base64,'+
                         base64.b64encode(Path('posters.webp').read_bytes()).decode()+')')
     html=html.replace('<link rel="stylesheet" href="assets/leaflet.css">','<style>'+Path('assets/leaflet.css').read_text()+'</style>')
+    sheet=base64.b64encode(Path('assets/meetups.png').read_bytes()).decode()
+    html=html.replace('url(assets/meetups.png)', 'url(data:image/png;base64,'+sheet+')')
     for name in ('leaflet','qrcode','jsQR'):
         js=Path('assets/'+name+'.js').read_text().replace('</script>',r'<\/script>')
         html=html.replace('<script src="assets/'+name+'.js"></script>', '<script>'+js+'\n</script>')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v12.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v17.html').write_text(html,encoding='utf8')

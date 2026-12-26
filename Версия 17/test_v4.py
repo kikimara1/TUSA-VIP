@@ -143,6 +143,9 @@ class PulseTests(test_site.unittest.TestCase):
         sender=self.state(self.guest)['me']['id']
         target=self.state(recipient)['me']['id']
         self.post(self.guest,'gift',dict(id=1,target=target))
+        self.post(self.guest,'revoke',dict(id=1))
+        self.assertFalse(self.state(recipient)['events'][0]['incoming'])
+        self.post(self.guest,'gift',dict(id=1,target=target))
         self.post(self.admin,'take',dict(id=1,target=sender),403)
         self.post(recipient,'take',dict(id=1,target=sender))
         self.assertIsNone(self.state(self.guest)['events'][0]['ticket'])
@@ -242,3 +245,67 @@ class PulseTests(test_site.unittest.TestCase):
         mid=send(self.user,body='Во сколько?')[0]['id']
         self.assertEqual(send(self.guest,body='В восемь',reply=mid)[0]['quote'],'Во сколько?')
         self.assertIsNone(send(self.user,op='delete',id=mid)[0]['quote'])
+
+    def test_chat_controls_and_reminder(self):
+        self.public_event()
+        self.post(self.guest,'join',dict(id=1))
+        def send(client,expected=200,**body):
+            response=client.post('/chat/1',json=body,headers={'X-Tusa':'2'})
+            self.assertEqual(response.status_code,expected)
+            return response.get_json()
+        mid=send(self.guest,body='Привет')['items'][0]['id']
+        self.assertEqual(send(self.user,op='flag',id=mid,reason='Спам')['online'],2)
+        self.assertIn('Спам',self.state(self.admin)['reports'][0]['reason'])
+        send(self.user,op='silence',id=mid,value=True)
+        send(self.guest,403,body='Ещё')
+        send(self.guest,op='quiet',value=True)
+        for _ in range(2):
+            data=self.state(self.guest)
+            self.assertTrue(data['events'][0]['quiet'])
+            self.assertEqual(sum('До начала' in a['body'] for a in data['alerts']),1)
+        send(self.user,op='silence',id=mid,value=False)
+        send(self.guest,body='Снова')
+
+    def test_scheduled_series(self):
+        paid=self.pay()
+        with patch('server.gateway',return_value=paid):
+            self.post(self.user,'verify')
+        release=server.now()+60000
+        form=dict(self.event,submission='series',weeks=3,releaseAt=release,rules='Правила',approval=True)
+        for _ in range(2):
+            self.post(self.user,'create',form)
+        events=self.state(self.user)['events']
+        self.assertEqual(len(events),3)
+        self.assertTrue(all(e['rules']=='Правила' and e['approval'] for e in events))
+        self.post(self.administrator(),'approve',dict(id=1))
+        self.assertFalse(self.state(self.guest)['events'])
+        with patch('server.now',return_value=release+1):
+            self.assertEqual(len(self.state(self.guest)['events']),1)
+
+    def test_device_factor(self):
+        password=dict(password=self.payload['password'])
+        self.post(self.guest,'login',self.payload)
+        self.post(self.user,'endSessions')
+        self.assertIsNone(self.state(self.guest)['me'])
+        setup=self.post(self.user,'setupFactor',password)
+        backup=self.post(self.user,'enableFactor',dict(password,code=server.pyotp.TOTP(setup['secret']).now()))
+        self.assertTrue(self.post(self.guest,'login',self.payload)['challenge'])
+        self.assertIsNone(self.state(self.guest)['me'])
+        self.post(self.guest,'second',dict(code=backup['backup']))
+        self.assertFalse(self.state(self.guest)['factor'])
+        self.post(self.guest,'erase',password)
+        self.assertIsNone(self.state(self.guest)['me'])
+
+    def test_device_revoke_and_ignore(self):
+        self.public_event()
+        self.post(self.guest,'join',dict(id=1))
+        self.guest.post('/chat/1',json={'body':'Сообщение'},headers={'X-Tusa':'2'})
+        sender=self.state(self.guest)['me']['id']
+        self.post(self.user,'ignore',dict(id=sender))
+        self.assertFalse(self.user.get('/chat/1').get_json()['items'])
+        self.post(self.user,'ignore',dict(id=sender,undo=True))
+        self.assertTrue(self.user.get('/chat/1').get_json()['items'])
+        other=self.app.test_client()
+        self.post(other,'login',self.payload)
+        self.post(self.user,'revokeDevice',dict(id=self.state(other)['devices'][0]['id']))
+        self.assertIsNone(self.state(other)['me'])

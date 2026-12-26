@@ -1,5 +1,5 @@
 // Only included in the separate demo, never served by the application.
-const storageKey='tusa-v12-demo'
+const storageKey='tusa-v17-demo'
 let local
 try{local=JSON.parse(localStorage.getItem(storageKey))}catch{}
 if(!local){
@@ -14,6 +14,7 @@ if(!local){
 }
 function simulate(action,d){
  const l=structuredClone(local)
+ for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
   case 'demo':l.me=l.account;break
@@ -45,7 +46,7 @@ function simulate(action,d){
   case 'demoPay':
    if(d.tier==='PRO')l.me.pro=Math.max(Date.now(),l.me.pro||0)+30*86400000
    l.me.until=Math.max(Date.now(),l.me.until)+30*86400000
-   l.orders.unshift({user:l.me.id,status:'paid',amount:d.tier==='PRO'?999:l.price,created:Date.now()})
+   l.orders.unshift({user:l.me.id,status:'paid',tier:d.tier,amount:d.tier==='PRO'?l.proPrice:l.price,created:Date.now()})
    l.sales=l.orders
    break
   case 'post':l.community??=[];l.community.push({id:Date.now(),event:e.id,body:d.body,name:l.me.name,photo:d.image});break
@@ -58,6 +59,7 @@ function simulate(action,d){
    break
   }
   case 'profile':{
+   l.prefs={frame:d.frame,styles:d.styles}
    l.myHandle=d.handle.toLowerCase()
    if(d.background)l.background=d.background
    else if(d.clearBg)l.background=null
@@ -71,7 +73,8 @@ function simulate(action,d){
   case 'create':
    if(d.submission&&l.events.some(x=>x.submission===d.submission))break
    if(l.me.until<=Date.now())throw Error('Включите демоподписку')
-   l.events.unshift({...d,id:Date.now(),owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
+   const first=Date.now()
+   for(let week=0;week<(d.weeks||1);week++)l.events.unshift({...d,date:d.date+week*604800000,id:first+week,owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
    break
   case 'demoBuy':
    if(!e.remaining||e.joined)throw Error('Нет мест или билет уже получен')
@@ -85,7 +88,7 @@ function simulate(action,d){
   case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.companions=0;e.company=false}break
   case 'like':case 'unlike':e.liked=action==='like';break
   case 'approve':case 'reject':case 'cancel':
-   e.status={approve:'approved',reject:'rejected',cancel:'canceled'}[action]
+   e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
    e.reason=d.reason;break
   case 'trust':l.account.trusted=!l.account.trusted;break
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
