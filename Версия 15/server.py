@@ -763,7 +763,7 @@ def create_app(options=None):
         return '', 200
 
     def account_change(action,uid,d,me):
-        if action=='revoke':
+        if action=='revokeDevice':
             db().execute('UPDATE devices SET closed=1 WHERE id=? AND user=? AND token!=?',
                          (number(d,'id',1,2**53),uid,session['device']))
         elif action in ('setupFactor','enableFactor','disableFactor','erase'):
@@ -922,7 +922,7 @@ def create_app(options=None):
         if action in ('approve', 'reject', 'block', 'unblock') and not me['admin']:
             abort(403)
         eid = number(d,'event',1,2**53) if 'event' in d else None
-        if action in ('ignore','setupFactor','enableFactor','disableFactor','revoke','erase'):
+        if action in ('ignore','setupFactor','enableFactor','disableFactor','revokeDevice','erase'):
             return account_change(action,uid,d,me)
         if action=='endSessions':
             rotate(uid)

@@ -13985,7 +13985,7 @@ async function save(action,data={}){
   if(['second','login','register','demo','profile','create','demoPay','verify'].includes(action))go('account')
   if(result.backup)return show('<h2>Защита включена</h2><p>Сохраните одноразовый резервный код в безопасном месте. Вход по нему отключит второй шаг и завершит другие сеансы.</p><code class="break">'+esc(result.backup)+'</code>'+btn('close','Код сохранён','primary wide'))
   if(result.recovered)notify('Вход по резервному коду. Подключите аутентификатор заново.')
-  if(['disableFactor','endSessions','revoke','ignore'].includes(action))return securityPanel()
+  if(['disableFactor','endSessions','revokeDevice','ignore'].includes(action))return securityPanel()
   if(action==='erase'){
    go('home')
    return notify('Профиль удалён')
@@ -14051,7 +14051,7 @@ document.addEventListener('click',async ev=>{
    const note=action==='erase'?'<p>Будут удалены доступ, профиль, фотографии профиля и ваши сообщения. История заказов и событий сохранится. Отменить удаление нельзя.</p>':''
    return show('<h2>'+title+'</h2>'+note+'<form data-form="'+action+'">'+passwordInput()+(state.factor?codeInput():'')+submit(title)+'</form>')
   }
-  case 'revoke':return save(action,{id})
+  case 'revokeDevice':return save(action,{id})
   case 'unignore':return save('ignore',{id,undo:true})
   case 'ignore':if(confirm('Скрыть сообщения этого автора во всех чатах?'))return save(action,{id});return
   case 'endSessions':
@@ -14727,7 +14727,7 @@ function secondStep(){
 }
 function securityPanel(){
  const devices=state.devices.map(d=>'<div class="box"><b>'+esc(d.label)+'</b><p>'+date(d.stamp,true)+' · '+(d.current?'Это устройство':d.active?'Активен':'Завершён')+'</p>'+
- (d.active&&!d.current?btn('revoke','Завершить сеанс','wide',d.id):'')+'</div>').join('')
+ (d.active&&!d.current?btn('revokeDevice','Завершить сеанс','wide',d.id):'')+'</div>').join('')
  const blocked=state.ignored.map(u=>'<div class="bar">'+esc(u.name)+btn('unignore','Показывать', '',u.id)+'</div>').join('')
  show('<h2>Безопасность</h2>'+btn('password','Сменить пароль','wide')+
  (state.factor?btn('disableFactor','Отключить второй шаг','wide'):btn('setupFactor','Подключить аутентификатор','primary wide'))+

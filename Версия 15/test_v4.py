@@ -143,6 +143,9 @@ class PulseTests(test_site.unittest.TestCase):
         sender=self.state(self.guest)['me']['id']
         target=self.state(recipient)['me']['id']
         self.post(self.guest,'gift',dict(id=1,target=target))
+        self.post(self.guest,'revoke',dict(id=1))
+        self.assertFalse(self.state(recipient)['events'][0]['incoming'])
+        self.post(self.guest,'gift',dict(id=1,target=target))
         self.post(self.admin,'take',dict(id=1,target=sender),403)
         self.post(recipient,'take',dict(id=1,target=sender))
         self.assertIsNone(self.state(self.guest)['events'][0]['ticket'])
@@ -304,5 +307,5 @@ class PulseTests(test_site.unittest.TestCase):
         self.assertTrue(self.user.get('/chat/1').get_json()['items'])
         other=self.app.test_client()
         self.post(other,'login',self.payload)
-        self.post(self.user,'revoke',dict(id=self.state(other)['devices'][0]['id']))
+        self.post(self.user,'revokeDevice',dict(id=self.state(other)['devices'][0]['id']))
         self.assertIsNone(self.state(other)['me'])
