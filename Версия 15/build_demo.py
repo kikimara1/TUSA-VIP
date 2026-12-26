@@ -23,4 +23,4 @@ with tempfile.TemporaryDirectory() as tmp:
         html=html.replace('<script src="assets/'+name+'.js"></script>', '<script>'+js+'\n</script>')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v10.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v15.html').write_text(html,encoding='utf8')

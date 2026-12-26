@@ -271,7 +271,7 @@ body[data-look=Neon]{--accent:#bcff44}
 #sky{background:radial-gradient(ellipse 66% 64% at 0% 12%,#6230cd6b,transparent),radial-gradient(ellipse 62% 66% at 100% 78%,#4cc43038,transparent)}
 @media(max-width:760px){.hero{margin:12px 0 0}}
 .posterFile{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;z-index:-2}
-#messages{max-height:45vh;overflow:auto}
+dialog:has(#messages){animation:none;overflow-anchor:none}#messages{height:36dvh;overflow:auto}#replyPreview[hidden]{display:none}
 .msg{background:var(--light);padding:12px;border-radius:13px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.mine{background:#253323;margin-left:20px}
 .msg button{padding:4px;font-size:12px}
@@ -281,7 +281,58 @@ body[data-look=Neon]{--accent:#bcff44}
 @media(max-width:760px){nav{justify-content:space-between}nav button{font-size:12px}nav [data-do=create]{padding:9px}#dock{background:#0b0f1cf5}}
 .accountRow{display:flex;align-items:center;gap:6px}#bell{padding:10px;gap:3px;color:var(--accent)}#bell[hidden]{display:none}
 @media(max-width:550px){.accountRow:has(#bell:not([hidden])) #account span{display:none}#account:has(.avatar){padding:4px}}
-#chatForm{flex-wrap:wrap}#chatForm details{width:100%}.msg button{margin:4px;overflow-wrap:anywhere}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:20px 0}.metrics>div{background:var(--light);padding:16px;border-radius:16px}.metrics h3{color:var(--accent)}.galleryShot{display:block;width:100%;border-radius:14px;margin-bottom:14px}</style>
+.eventStat{display:grid;gap:6px;margin:18px 0}.eventStat button{text-align:left;overflow-wrap:anywhere;padding:0}.eventStat progress{width:100%;accent-color:var(--accent)}blockquote{border-left:3px solid var(--accent);margin:8px 0;padding:6px 12px;background:#ffffff0a;overflow-wrap:anywhere}#replyPreview{white-space:normal;overflow-wrap:anywhere}.modes{flex-wrap:wrap}
+[hidden]{display:none!important}
+.slideImage{width:100%;border-radius:16px;margin:6px 0}#page:empty{min-height:45vh;background:linear-gradient(110deg,#161821,#262637,#161821);border-radius:24px}
+#steps{width:100%;height:7px;accent-color:var(--accent);margin:10px 0 16px}
+#stepTitle,#roomInfo small{color:var(--accent)}
+#review{overflow-wrap:anywhere}
+#draftState,#roomInfo button{font-size:13px}
+#roomInfo{padding:8px 0;flex-wrap:wrap}
+.profile[data-frame] .avatar{animation:none}
+.profile[data-frame=gold] .avatar{box-shadow:0 0 0 4px #ffcd66,0 0 25px #f5984766}
+.profile[data-frame=ice] .avatar{box-shadow:0 0 0 4px #91eaff,0 0 25px #5cabff88}
+.profile[data-frame=pulse] .avatar{box-shadow:0 0 0 4px var(--accent),0 0 26px #a4ff3399}
+.ticket{background:linear-gradient(125deg,#203025,#171b26);border:1px solid #bafa7666;padding:22px}
+.ticket canvas,.ticket img{border-radius:12px}
+@media(prefers-reduced-motion:no-preference){
+ .open,.frame{transition:transform .2s,box-shadow .2s}
+ .open:hover{transform:translateY(-3px);box-shadow:0 8px 24px #0005}
+ #content form section:not([hidden]){animation:appear .18s}
+}
+#chatForm{flex-wrap:wrap}#chatForm details{width:100%}.msg button{margin:4px;overflow-wrap:anywhere}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:20px 0}.metrics>div{background:var(--light);padding:16px;border-radius:16px}.metrics h3{color:var(--accent)}.galleryShot{display:block;width:100%;border-radius:14px;margin-bottom:14px}
+.venues{margin-top:24px}
+.venueCard .open{padding:10px;background:var(--light);border:1px solid #ffffff12}
+.venueCard strong,.venueCard small,.venueCard .bar{margin:10px 6px}
+.venueCard .badge,.venueCard .date{margin:0}
+.venueCard .bar{flex-wrap:wrap}
+#content .grid{grid-template-columns:1fr}
+#content .open strong{overflow-wrap:anywhere}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#page[aria-busy=true]{min-height:48vh;border-radius:22px;padding:32px;background:linear-gradient(115deg,#171823 30%,#272736 50%,#171823 70%);background-size:230% 100%}
+@media(prefers-reduced-motion:no-preference){#page[aria-busy=true]{animation:loading 1.6s linear infinite}}
+@keyframes loading{to{background-position:-230% 0}}
+@media(max-width:760px){
+ nav{display:grid;grid-template-columns:auto auto auto auto;gap:4px;padding-block:6px 12px}
+ nav button{min-height:40px;padding:6px}
+ nav button[data-do=create]{font-size:0;padding:10px}
+ nav button[data-do=create]:after{content:"＋ Создать";font-size:12px}
+ nav .plus svg{display:none}
+ .modes{flex-wrap:nowrap;overflow-x:auto;padding-block:3px}
+ .tools{gap:6px}
+ .tools select,.tools button,#period{font-size:13px;padding:10px;max-width:100%}
+ .tools .clear{margin-left:0}
+ #dock{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ dialog{width:96%;max-height:94dvh;padding:18px}
+ dialog input,dialog textarea,dialog select{font-size:16px}
+ .calendar .circle{display:none}
+ .days{padding:4px 0}
+ .title h2{min-width:0}
+ #exact{max-width:126px}
+ .venueCard .bar{gap:6px}
+}
+@media(max-width:380px){nav button{font-size:11px;padding:3px}nav button[data-do=create]{padding:6px}}
+</style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
 <div id="offline" hidden>Деморежим • данные только в браузере • без списаний</div>
@@ -292,7 +343,7 @@ body[data-look=Neon]{--accent:#bcff44}
 <div class="accountRow"><button hidden id="bell" aria-label="Уведомления" data-do="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4Z M10 21h4"/></svg><span id="counter"></span></button><button class="dark" id="account" data-do="account">Войти</button></div>
 </header>
 <main><nav></nav>
-<section id="page" aria-live="polite">Загружаем афишу…</section>
+<section aria-busy="true" id="page" aria-live="polite">Загружаем афишу…</section>
 </main>
 <footer class="bar"><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
 <dialog><button class="circle close" aria-label="Закрыть" data-do="close">✕</button><div id="content"></div><div class="error" role="alert"></div></dialog>

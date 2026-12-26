@@ -177,3 +177,132 @@ class PulseTests(test_site.unittest.TestCase):
         self.post(self.guest,'cancel',dict(id=1),403)
         self.post(self.user,'unhelper',dict(id=1,target=uid))
         self.assertEqual(self.guest.get('/api/guests/1').status_code,403)
+
+    def test_registration_retry_and_login(self):
+        new = dict(self.payload, email='Guest@example.org')
+        self.post(self.guest,'register',dict(new,adult=False),400)
+        self.post(self.guest,'register',dict(new,password=' '*12),400)
+        self.post(self.guest,'register',new)
+        self.post(self.guest,'logout')
+        self.post(self.guest,'register',dict(new,email='guest@example.org'),409)
+        self.post(self.guest,'login',dict(new,password='wrong-password'),401)
+        self.post(self.guest,'login',dict(new,email='GUEST@example.org'))
+        self.assertEqual(self.state(self.guest)['me']['name'],new['name'])
+
+    def test_submission_retry(self):
+        form=dict(self.event,submission='same-form',private=True)
+        self.post(self.user,'create',form,403)
+        paid=self.pay()
+        with patch('server.gateway',return_value=paid):
+            self.post(self.user,'verify')
+        self.post(self.user,'create',dict(form,description='Встреча в ЛОФТ'),400)
+        self.post(self.user,'create',form)
+        self.post(self.user,'create',form)
+        self.assertEqual(len(self.state(self.user)['events']),1)
+
+    def test_payment_retry_and_return(self):
+        with patch('server.requests.request',side_effect=server.requests.Timeout()) as failed:
+            self.post(self.user,'pay',expected=502)
+            key=failed.call_args.kwargs['headers']['Idempotence-Key']
+        self.post(self.user,'pay',dict(tier='PRO'),409)
+        remote=self.pay()
+        self.assertEqual(remote['metadata']['order'],key)
+        with patch('server.gateway',return_value=dict(remote,status='canceled',paid=False)):
+            self.assertEqual(self.post(self.user,'verify',dict(order=key))['status'],'canceled')
+        other=self.pay('other')
+        self.post(self.user,'logout')
+        self.post(self.user,'verify',dict(order=key),401)
+        self.post(self.user,'login',self.payload)
+        with patch('server.gateway',return_value=other) as check:
+            self.assertEqual(self.post(self.user,'verify',dict(order=key))['status'],'canceled')
+            check.assert_not_called()
+            for _ in range(2):
+                self.assertEqual(self.post(self.user,'verify',other['metadata'])['status'],'paid')
+            check.assert_called_once()
+
+    def test_ticket_pending_price(self):
+        self.public_event(500)
+        with patch('server.gateway',return_value=dict(test=True,id='demo',confirmation={'confirmation_url':'https://example.org/pay'})):
+            url=self.post(self.guest,'pay',dict(event=1,tier='VIP',promo='hello'))
+        self.post(self.guest,'pay',dict(event=1,tier='Standard'),409)
+        self.post(self.guest,'pay',dict(event=1,tier='VIP',promo=''),409)
+        self.assertEqual(self.post(self.guest,'pay',dict(event=1)),url)
+
+    def test_reply_and_private_handle(self):
+        self.public_event()
+        profile=dict(name='Анна',color='#ffffff',cover=0,handle='Party_12')
+        self.post(self.user,'profile',profile)
+        self.assertEqual(self.state(self.guest)['events'][0]['handle'],'party_12')
+        self.post(self.guest,'profile',dict(profile,handle='party_12'),409)
+        self.post(self.user,'profile',dict(profile,hidden=True))
+        self.assertIsNone(self.state(self.guest)['events'][0]['handle'])
+        self.post(self.guest,'join',dict(id=1))
+        def send(client,**data):
+            return client.post('/chat/1',json=data,headers={'X-Tusa':'2'}).get_json()['items']
+        mid=send(self.user,body='Во сколько?')[0]['id']
+        self.assertEqual(send(self.guest,body='В восемь',reply=mid)[0]['quote'],'Во сколько?')
+        self.assertIsNone(send(self.user,op='delete',id=mid)[0]['quote'])
+
+    def test_chat_controls_and_reminder(self):
+        self.public_event()
+        self.post(self.guest,'join',dict(id=1))
+        def send(client,expected=200,**body):
+            response=client.post('/chat/1',json=body,headers={'X-Tusa':'2'})
+            self.assertEqual(response.status_code,expected)
+            return response.get_json()
+        mid=send(self.guest,body='Привет')['items'][0]['id']
+        self.assertEqual(send(self.user,op='flag',id=mid,reason='Спам')['online'],2)
+        self.assertIn('Спам',self.state(self.admin)['reports'][0]['reason'])
+        send(self.user,op='silence',id=mid,value=True)
+        send(self.guest,403,body='Ещё')
+        send(self.guest,op='quiet',value=True)
+        for _ in range(2):
+            data=self.state(self.guest)
+            self.assertTrue(data['events'][0]['quiet'])
+            self.assertEqual(sum('До начала' in a['body'] for a in data['alerts']),1)
+        send(self.user,op='silence',id=mid,value=False)
+        send(self.guest,body='Снова')
+
+    def test_scheduled_series(self):
+        paid=self.pay()
+        with patch('server.gateway',return_value=paid):
+            self.post(self.user,'verify')
+        release=server.now()+60000
+        form=dict(self.event,submission='series',weeks=3,releaseAt=release,rules='Правила',approval=True)
+        for _ in range(2):
+            self.post(self.user,'create',form)
+        events=self.state(self.user)['events']
+        self.assertEqual(len(events),3)
+        self.assertTrue(all(e['rules']=='Правила' and e['approval'] for e in events))
+        self.post(self.administrator(),'approve',dict(id=1))
+        self.assertFalse(self.state(self.guest)['events'])
+        with patch('server.now',return_value=release+1):
+            self.assertEqual(len(self.state(self.guest)['events']),1)
+
+    def test_device_factor(self):
+        password=dict(password=self.payload['password'])
+        self.post(self.guest,'login',self.payload)
+        self.post(self.user,'endSessions')
+        self.assertIsNone(self.state(self.guest)['me'])
+        setup=self.post(self.user,'setupFactor',password)
+        backup=self.post(self.user,'enableFactor',dict(password,code=server.pyotp.TOTP(setup['secret']).now()))
+        self.assertTrue(self.post(self.guest,'login',self.payload)['challenge'])
+        self.assertIsNone(self.state(self.guest)['me'])
+        self.post(self.guest,'second',dict(code=backup['backup']))
+        self.assertFalse(self.state(self.guest)['factor'])
+        self.post(self.guest,'erase',password)
+        self.assertIsNone(self.state(self.guest)['me'])
+
+    def test_device_revoke_and_ignore(self):
+        self.public_event()
+        self.post(self.guest,'join',dict(id=1))
+        self.guest.post('/chat/1',json={'body':'Сообщение'},headers={'X-Tusa':'2'})
+        sender=self.state(self.guest)['me']['id']
+        self.post(self.user,'ignore',dict(id=sender))
+        self.assertFalse(self.user.get('/chat/1').get_json()['items'])
+        self.post(self.user,'ignore',dict(id=sender,undo=True))
+        self.assertTrue(self.user.get('/chat/1').get_json()['items'])
+        other=self.app.test_client()
+        self.post(other,'login',self.payload)
+        self.post(self.user,'revoke',dict(id=self.state(other)['devices'][0]['id']))
+        self.assertIsNone(self.state(other)['me'])
