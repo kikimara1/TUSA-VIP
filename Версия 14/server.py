@@ -1,6 +1,7 @@
 """TUSA VIP v2. Times in the API are UTC milliseconds."""
 import json
 from flask import redirect
+import pyotp
 import base64, smtplib, ssl
 from email.message import EmailMessage
 import binascii
@@ -31,8 +32,22 @@ CREATE TABLE IF NOT EXISTS users(
  until INTEGER DEFAULT 0, pro INTEGER DEFAULT 0, verified INTEGER DEFAULT 0,
  trusted INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, interests TEXT DEFAULT '', music TEXT DEFAULT '',
  avatar_ok INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS factors(user INTEGER PRIMARY KEY,secret TEXT,backup TEXT,tick INTEGER,failures INTEGER DEFAULT 0,pause INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS enrollment(user INTEGER PRIMARY KEY,secret TEXT,expires INTEGER,device TEXT);
+CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY,user INTEGER,token TEXT UNIQUE,label TEXT,stamp INTEGER,revision INTEGER,closed INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ignored(user INTEGER,target INTEGER,PRIMARY KEY(user,target));
 CREATE TABLE IF NOT EXISTS stories(event INTEGER PRIMARY KEY,body TEXT, approved INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS posters(event INTEGER PRIMARY KEY,image BLOB);
+CREATE TABLE IF NOT EXISTS release_times(event INTEGER PRIMARY KEY,stamp INTEGER);
+CREATE TABLE IF NOT EXISTS slides(event INTEGER,slot INTEGER,image BLOB,PRIMARY KEY(event,slot));
+CREATE TABLE IF NOT EXISTS programs(event INTEGER PRIMARY KEY,info TEXT);
+CREATE TABLE IF NOT EXISTS preferences(user INTEGER PRIMARY KEY,frame TEXT,styles TEXT);
+CREATE TABLE IF NOT EXISTS presence(event INTEGER,user INTEGER,stamp INTEGER,quiet INTEGER DEFAULT 0,
+ locked INTEGER DEFAULT 0,PRIMARY KEY(event,user));
+CREATE TABLE IF NOT EXISTS reminders(user INTEGER,event INTEGER,start INTEGER,kind TEXT,
+ PRIMARY KEY(user,event,start,kind));
+CREATE TABLE IF NOT EXISTS handles(user INTEGER PRIMARY KEY,handle TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS replies(message INTEGER PRIMARY KEY REFERENCES chat ON DELETE CASCADE,parent INTEGER REFERENCES chat ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT,event INTEGER,user INTEGER,body TEXT,stamp INTEGER,pinned INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS messages ON chat(event,id);
 CREATE TABLE IF NOT EXISTS seen(event INTEGER,user INTEGER,last INTEGER,PRIMARY KEY(event,user));
@@ -42,6 +57,14 @@ CREATE TABLE IF NOT EXISTS revisions(event INTEGER PRIMARY KEY,title TEXT,descri
 CREATE TABLE IF NOT EXISTS extras(message INTEGER PRIMARY KEY REFERENCES chat ON DELETE CASCADE,image BLOB,poll TEXT);
 CREATE TABLE IF NOT EXISTS responses(message INTEGER REFERENCES chat ON DELETE CASCADE,user INTEGER,kind TEXT,value INTEGER,PRIMARY KEY(message,user,kind));
 CREATE TABLE IF NOT EXISTS telegram(sub TEXT PRIMARY KEY,user INTEGER UNIQUE);
+CREATE TABLE IF NOT EXISTS backgrounds(user INTEGER PRIMARY KEY,image BLOB);
+CREATE TABLE IF NOT EXISTS helpers(event INTEGER,user INTEGER,PRIMARY KEY(event,user));
+CREATE TABLE IF NOT EXISTS views(event INTEGER,user INTEGER,PRIMARY KEY(event,user));
+CREATE TABLE IF NOT EXISTS gifts(event INTEGER,sender INTEGER,recipient INTEGER,pass TEXT,PRIMARY KEY(event,sender));
+CREATE TABLE IF NOT EXISTS payers(id TEXT PRIMARY KEY,user INTEGER);
+CREATE TABLE IF NOT EXISTS community(id INTEGER PRIMARY KEY,event INTEGER,user INTEGER,body TEXT,image BLOB,approved INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS demo_prices(pass TEXT PRIMARY KEY,tier TEXT,amount INTEGER);
+CREATE TABLE IF NOT EXISTS submissions(user INTEGER, token TEXT, event INTEGER, PRIMARY KEY(user,token));
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,event INTEGER,user INTEGER,reason TEXT,closed INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mailcodes(user INTEGER, purpose TEXT, token TEXT, expiry INTEGER, PRIMARY KEY(user,purpose));
 CREATE TABLE IF NOT EXISTS follows(user INTEGER,owner INTEGER,PRIMARY KEY(user,owner));
@@ -71,11 +94,15 @@ END;
 CREATE TRIGGER IF NOT EXISTS released AFTER UPDATE OF status ON orders WHEN old.status='pending' AND new.status='canceled' BEGIN
  INSERT INTO alerts(user,event,body) SELECT q.user,q.event,'Освободилось место' FROM queue q JOIN events e ON e.id=q.event WHERE q.event=new.event AND e.status='approved' AND e.date>unixepoch()*1000;
 END;
-CREATE TRIGGER IF NOT EXISTS decision AFTER UPDATE OF status ON events WHEN new.status!=old.status BEGIN
- INSERT INTO alerts(user,event,body) VALUES(new.owner,new.id,CASE new.status WHEN 'approved' THEN 'Событие опубликовано' WHEN 'rejected' THEN 'Заявка отклонена' WHEN 'canceled' THEN 'Событие отменено' ELSE 'Заявка на проверке' END);
+DROP TRIGGER IF EXISTS decision;
+CREATE TRIGGER decision AFTER UPDATE OF status ON events WHEN new.status!=old.status BEGIN
+ INSERT INTO alerts(user,event,body) VALUES(new.owner,new.id,CASE new.status WHEN 'scheduled' THEN 'Публикация запланирована' WHEN 'approved' THEN 'Событие опубликовано' WHEN 'rejected' THEN 'Заявка отклонена' WHEN 'canceled' THEN 'Событие отменено' ELSE 'Заявка на проверке' END);
  INSERT INTO alerts(user,event,body) SELECT user,new.id,'Событие отменено' FROM
  (SELECT user FROM bookings WHERE event=new.id UNION SELECT user FROM queue WHERE event=new.id) WHERE new.status='canceled';
  DELETE FROM queue WHERE event=new.id AND new.status='canceled';
+END;
+CREATE TRIGGER IF NOT EXISTS clear_transfer AFTER DELETE ON bookings BEGIN
+ DELETE FROM gifts WHERE event=old.event AND sender=old.user;
 END;
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT, stamp INTEGER);
 """
@@ -120,7 +147,7 @@ def credentials(data):
     password = data.get('password')
     if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
         abort(400, 'Проверьте email')
-    if not isinstance(password, str) or not 10 <= len(password) <= 128:
+    if not isinstance(password, str) or not password.strip() or not 10 <= len(password) <= 128:
         abort(400, 'Пароль должен содержать от 10 до 128 символов')
     return email, password
 
@@ -214,6 +241,17 @@ def checkout(cfg, uid, eid=None, options=None):
         occupied = one("SELECT count(*) FROM orders WHERE event=? AND status IN ('pending','paid')",(eid,))[0]
         if not order and occupied >= event['cap']:
             abort(409,'Места закончились')
+    if order and 'tier' in options and tier!=order['tier']:
+        abort(409,'Уже есть заказ на другой тариф. Проверьте статус предыдущего платежа.')
+    if order and eid and 'promo' in options:
+        intended = amount
+        promo = field(options,'promo',32,False).upper()
+        if promo and promo != event['promo']:
+            abort(400,'Промокод не подходит')
+        if promo and amount:
+            intended = max(1, amount*90//100)
+        if intended != order['amount']:
+            abort(409,'Сумма открытого заказа отличается. Проверьте предыдущий платёж.')
     if order and not order['remote'] and order['created'] < now()-DAY:
         abort(409,'Проверка старого заказа требует связи с поддержкой')
     if order and order['url']:
@@ -227,13 +265,21 @@ def checkout(cfg, uid, eid=None, options=None):
     db().commit()
     tier=order['tier']
     payload = dict(amount=dict(value=f"{order['amount']}.00", currency='RUB'),
-                   capture=True, confirmation=dict(type='redirect', return_url=cfg['PUBLIC']+'/?payment='+str(eid or 0)),
+                   capture=True, confirmation=dict(type='redirect', return_url=cfg['PUBLIC']+'/?payment='+str(eid or 0)+'&order='+order['id']),
                    description=f'TUSA VIP — билет на событие №{eid}' if eid else f'TUSA {tier} — организатор на 30 дней', metadata={'order': order['id']})
     data = gateway(cfg, 'POST', headers={'Idempotence-Key': order['id']}, json=payload)
-    url = data.get('confirmation', {}).get('confirmation_url', '')
+    confirmation = data.get('confirmation')
+    url = confirmation.get('confirmation_url') if isinstance(confirmation,dict) else None
     if data.get('test') is not cfg['TEST_SHOP']:
         abort(409, 'Проверьте режим магазина ЮKassa')
-    if not re.fullmatch(r'[\w-]{1,80}', data.get('id', '')) or urlparse(url).scheme != 'https':
+    if not isinstance(data.get('id'),str) or not re.fullmatch(r'[\w-]{1,80}',data['id']):
+        abort(502,'Нет номера платежа. Повторите попытку.')
+    if data.get('status') in ('succeeded','canceled'):
+        db().execute('UPDATE orders SET remote=? WHERE id=? AND remote IS NULL',(data['id'],order['id']))
+        db().commit()
+        reconcile(cfg,one('SELECT * FROM orders WHERE id=?',(order['id'],)))
+        return {'url':payload['confirmation']['return_url']}
+    if not isinstance(url,str) or not re.match(r'^https://[a-zA-Z0-9.-]+/',url):
         abort(502, 'Платёжная ссылка недоступна')
     db().execute("UPDATE orders SET remote=?,url=? WHERE id=? AND status='pending' AND remote IS NULL",
                  (data['id'], url, order['id']))
@@ -245,7 +291,9 @@ def reconcile(cfg, order):
     if not order or not order['remote'] or order['status'] != 'pending':
         return
     data = gateway(cfg, 'GET', '/'+order['remote'])
-    amount = data.get('amount', {})
+    if not isinstance(data.get('amount'),dict) or not isinstance(data.get('metadata'),dict):
+        abort(502,'Не удалось подтвердить платёж. Повторите проверку позже.')
+    amount = data['amount']
     if not (data.get('id') == order['remote'] and data.get('metadata', {}).get('order') == order['id']
             and amount.get('currency') == 'RUB' and amount.get('value') == f"{order['amount']}.00"
             and data.get('test') is cfg['TEST_SHOP']):
@@ -315,6 +363,38 @@ def create_app(options=None):
         g.user = one('SELECT * FROM users WHERE id=? AND version=? AND blocked=0',
                      (session.get('uid'), session.get('version')))
 
+        if g.user:
+            device=one('SELECT stamp FROM devices WHERE user=? AND token=? AND closed=0 AND revision=?',
+                       (g.user['id'],session.get('device'),session['version']))
+            if not device or device['stamp']<now()-14*DAY:
+                g.user=None
+                session.clear()
+
+    def start_login(user):
+        session.clear()
+        if one('SELECT 1 FROM factors WHERE user=?',(user['id'],)):
+            session.update(challenge=user['id'],revision=user['version'],deadline=now()+300000)
+            return {'challenge':True}
+        return issue_device(user)
+
+    def issue_device(user):
+        device=secrets.token_urlsafe(32)
+        agent=request.user_agent.string
+        os_name=next((x for x in ('Android','iPhone','iPad','Windows','Macintosh','Linux') if x in agent),'Устройство')
+        browser=next((name for token,name in [('Edg/','Edge'),('Firefox/','Firefox'),('Chrome/','Chrome'),('Safari/','Safari')] if token in agent),'Браузер')
+        db().execute('INSERT INTO devices(user,token,label,stamp,revision) VALUES(?,?,?,?,?)',
+                     (user['id'],device,browser+' · '+os_name,now(),user['version']))
+        db().commit()
+        session.clear()
+        session.permanent=True
+        session.update(uid=user['id'],version=user['version'],device=device)
+        return {}
+
+    def rotate(uid):
+        db().execute('UPDATE users SET version=version+1 WHERE id=?',(uid,))
+        session['version']+=1
+        db().execute('UPDATE devices SET revision=? WHERE token=?',(session['version'],session['device']))
+
     @app.after_request
     def security(response):
         response.headers['Content-Security-Policy'] = ("default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; "
@@ -358,9 +438,7 @@ def create_app(options=None):
             else:
                 user=one('SELECT u.* FROM users u JOIN telegram t ON t.user=u.id WHERE t.sub=? AND NOT u.blocked',(sub,))
                 if not user: abort(403,'Сначала привяжите Telegram в личном кабинете')
-                session.clear()
-                session.permanent=True
-                session.update(uid=user['id'],version=user['version'])
+                if start_login(user).get('challenge'): return redirect('/?second=1')
             return redirect('/')
 
     @app.get('/manifest.webmanifest')
@@ -392,6 +470,13 @@ def create_app(options=None):
             abort(404)
         return app.response_class(user['avatar'], mimetype='image/webp')
 
+    @app.get('/slide/<int:eid>/<int:slot>')
+    def slide(eid,slot):
+        row=one('SELECT image,status,owner FROM slides JOIN events ON event=id WHERE id=? AND slot=?',(eid,slot))
+        if not row or (row['status']!='approved' and not (g.user and (g.user['admin'] or g.user['id']==row['owner']))):
+            abort(404)
+        return app.response_class(row['image'],mimetype='image/webp')
+
     @app.get('/poster/<int:eid>')
     def poster(eid):
         row=one("SELECT image,status,owner FROM posters JOIN events ON event=id WHERE id=?",(eid,))
@@ -420,12 +505,43 @@ def create_app(options=None):
         mod=event['owner']==uid or g.user['admin']
         if not mod and not one('SELECT 1 FROM bookings WHERE event=? AND user=?',(eid,uid)):
             abort(403,'Для доступа нужен билет')
+        db().execute('''INSERT INTO presence(event,user,stamp) VALUES(?,?,?)
+            ON CONFLICT(event,user) DO UPDATE SET stamp=excluded.stamp''',(eid,uid,now()))
+        access=one('SELECT * FROM presence WHERE event=? AND user=?',(eid,uid))
         archived=now()>event['date']+7*DAY
         if request.method=='POST':
             data=request.get_json()
             if not isinstance(data,dict):
                 abort(400)
-            if data.get('op') in ('delete','pin'):
+            op=data.get('op')
+            if op=='announce':
+                if event['owner']!=uid or event['date']<=now(): abort(403)
+                body=field(data,'body',500)
+                db().execute('UPDATE chat SET pinned=0 WHERE event=?',(eid,))
+                db().execute('INSERT INTO chat(event,user,body,stamp,pinned) VALUES(?,?,?,?,1)',(eid,uid,body,now()))
+                db().execute("INSERT INTO alerts(user,event,body) SELECT user,event,'Объявление организатора · откройте чат' FROM bookings WHERE event=?",(eid,))
+            elif op=='quiet':
+                db().execute('UPDATE presence SET quiet=? WHERE event=? AND user=?',
+                             (int(data.get('value') is True),eid,uid))
+            elif op in ('silence','flag'):
+                mid=number(data,'id',1,2**53)
+                msg=one('SELECT * FROM chat WHERE id=? AND event=?',(mid,eid))
+                if not msg or msg['user']==uid: abort(400)
+                if op=='flag':
+                    reason=field(data,'reason',180)
+                    text=f"Чат №{mid} · автор №{msg['user']} · {reason} · {msg['body'][:250]}"
+                    db().execute('INSERT INTO reports(event,user,reason) VALUES(?,?,?)',(eid,uid,text))
+                else:
+                    if not mod or msg['user']==event['owner'] or one('SELECT admin FROM users WHERE id=?',(msg['user'],))[0]:
+                        abort(403)
+                    until=now()+DAY if data.get('value') is True else 0
+                    db().execute('''INSERT INTO presence(event,user,stamp,locked) VALUES(?,?,0,?)
+                        ON CONFLICT(event,user) DO UPDATE SET locked=excluded.locked''',(eid,msg['user'],until))
+            elif not mod and one('SELECT count(*) FROM chat WHERE user=? AND stamp>?',(uid,now()-10000))[0]>=8:
+                abort(429,'Слишком много сообщений. Подождите 10 секунд.')
+            elif access['locked']>now() and not mod:
+                abort(403,'Отправка сообщений временно ограничена')
+            elif data.get('op') in ('delete','pin'):
                 if not mod: abort(403)
                 mid=number(data,'id',1,2**53)
                 if data['op']=='delete':
@@ -446,28 +562,78 @@ def create_app(options=None):
                     db().execute('INSERT OR REPLACE INTO responses VALUES(?,?,?,?)',args)
             else:
                 mid=db().execute('INSERT INTO chat(event,user,body,stamp) VALUES(?,?,?,?)',(eid,uid,field(data,'body',800),now())).lastrowid
+                handles=set(re.findall(r'(?<![\w@])@([a-z][a-z0-9_]{2,23})\b',data['body'].lower()))
+                for handle in sorted(handles)[:10]:
+                    db().execute('''INSERT INTO alerts(user,event,body)
+                        SELECT u.id,?,'Вас упомянули в чате' FROM users u JOIN handles h ON h.user=u.id
+                        WHERE h.handle=? AND u.id!=? AND NOT u.hidden AND NOT u.blocked
+                        AND (u.id=? OR EXISTS(SELECT 1 FROM bookings WHERE event=? AND user=u.id))
+                        AND NOT EXISTS(SELECT 1 FROM ignored WHERE user=u.id AND target=?) AND NOT EXISTS(SELECT 1 FROM presence WHERE event=? AND user=u.id AND quiet)''',
+                        (eid,handle,uid,event['owner'],eid,uid,eid))
+                if data.get('reply'):
+                    parent=number(data,'reply',1,2**53)
+                    if not one('SELECT 1 FROM chat WHERE id=? AND event=? AND id<?',(parent,eid,mid)):
+                        abort(400,'Сообщение уже недоступно')
+                    db().execute('INSERT INTO replies VALUES(?,?)',(mid,parent))
                 poll=data.get('poll',[])
                 if not isinstance(poll,list) or (poll and not 2<=len(poll)<=6) or any(not isinstance(x,str) or not 1<=len(x.strip())<=60 for x in poll): abort(400,'Нужно 2–6 вариантов до 60 символов')
                 pic=avatar(data['image'],(800,600)) if data.get('image') else None
                 if pic or poll:
                     db().execute('INSERT INTO extras VALUES(?,?,?)',(mid,pic,json.dumps(poll)))
-        items=rows("""SELECT c.id,u.name,c.body,c.stamp,c.pinned,c.user=? AS mine FROM chat c
-            JOIN users u ON u.id=c.user WHERE c.event=? AND NOT u.blocked ORDER BY pinned DESC,c.id DESC LIMIT 100""",(uid,eid))
+        items=rows("""SELECT c.id,u.name,c.body,u.admin AS staff,c.user AS author,
+            (SELECT locked FROM presence WHERE event=c.event AND user=c.user) AS locked,
+            (SELECT substr(p.body,1,100) FROM replies r JOIN chat p ON p.id=r.parent JOIN users author ON author.id=p.user WHERE r.message=c.id AND NOT author.blocked AND NOT EXISTS(SELECT 1 FROM ignored WHERE user=? AND target=p.user)) AS quote,c.stamp,c.pinned,c.user=? AS mine FROM chat c
+            JOIN users u ON u.id=c.user WHERE c.event=? AND NOT u.blocked AND NOT EXISTS(SELECT 1 FROM ignored WHERE user=? AND target=c.user) ORDER BY pinned DESC,c.id DESC LIMIT 100""",(uid,uid,eid,uid))
         for m in items:
             extra=one('SELECT image IS NOT NULL,poll FROM extras WHERE message=?',(m['id'],))
             if extra: m.update(image=bool(extra[0]),poll=json.loads(extra[1]))
             m['counts']=rows('SELECT kind,value,count(*) AS n,max(user=?) AS mine FROM responses WHERE message=? GROUP BY kind,value',(uid,m['id']))
         db().execute('INSERT OR REPLACE INTO seen VALUES(?,?,?)',(eid,uid,max((m['id'] for m in items),default=0)))
         db().commit()
-        return dict(items=items,mod=bool(mod),archived=archived)
+        online=one('''SELECT count(*) FROM presence p JOIN users u ON u.id=p.user
+            WHERE event=? AND stamp>? AND NOT u.blocked AND (u.id=? OR u.admin OR EXISTS
+            (SELECT 1 FROM bookings WHERE event=p.event AND user=p.user))''',(eid,now()-25000,event['owner']))[0]
+        quiet=one('SELECT quiet FROM presence WHERE event=? AND user=?',(eid,uid))[0]
+        return dict(items=items,mod=bool(mod),archived=archived,online=online,quiet=bool(quiet),
+                    locked=access['locked'] if not mod else 0)
+
+    @app.get('/background')
+    def background():
+        if not g.user: abort(401)
+        row=one('SELECT image FROM backgrounds WHERE user=?',(g.user['id'],))
+        if not row: abort(404)
+        return app.response_class(row[0],mimetype='image/webp')
+
+    @app.get('/gallery/<int:pid>')
+    def gallery(pid):
+        row=one("SELECT image,approved FROM community WHERE id=?",(pid,))
+        if not row or not row[0] or not (row[1] or g.user and g.user['admin']): abort(404)
+        return app.response_class(row[0],mimetype='image/webp')
 
     @app.get('/api')
     def state():
+        if one("SELECT 1 FROM events JOIN release_times ON id=event WHERE status='scheduled' AND stamp<=?",(now(),)):
+            db().execute("UPDATE events SET status='approved' WHERE status='scheduled' AND id IN (SELECT event FROM release_times WHERE stamp<=?)",(now(),))
+            db().commit()
         me = g.user
         uid = me['id'] if me else 0
         admin = bool(me and me['admin'])
+        if uid:
+            stamp=now()
+            due=rows('''SELECT e.id,e.date FROM events e JOIN bookings b ON b.event=e.id
+                WHERE b.user=? AND e.status='approved' AND e.date>? AND e.date<=?''',(uid,stamp,stamp+DAY))
+            notices=[]
+            for event in due:
+                hours=2 if event['date']-stamp<=DAY//12 else 24
+                notices.append((event['id'],event['date'],f'До начала осталось не больше {hours} ч'))
+            if stamp<me['until']<=stamp+3*DAY:
+                notices.append((0,me['until'],'Подписка закончится в ближайшие 3 дня'))
+            for target,start,body in notices:
+                if db().execute('INSERT OR IGNORE INTO reminders VALUES(?,?,?,?)',(uid,target,start,body)).rowcount:
+                    db().execute('INSERT INTO alerts(user,event,body) VALUES(?,?,?)',(uid,target,body))
+            if notices: db().commit()
         result = dict(telegram=telegram,mail=mail,price=cfg['PRICE'], payments=payments, test=cfg['TEST_SHOP'], me=None,
-                      events=rows("""SELECT e.*,EXISTS(SELECT 1 FROM posters WHERE event=e.id) AS poster,u.name AS host,u.hidden,u.trusted,u.pro,
+                      events=rows("""SELECT e.*,EXISTS(SELECT 1 FROM posters WHERE event=e.id) AS poster,u.name AS host,(SELECT handle FROM handles WHERE user=u.id) AS handle,u.hidden,u.trusted,u.pro,
                       (u.avatar IS NOT NULL AND u.avatar_ok=1) AS photo,
                       (SELECT round(avg(r.stars),1) FROM ratings r JOIN events ev ON ev.id=r.event WHERE ev.owner=e.owner) AS rating,
                       (SELECT count(*) FROM bookings WHERE event=e.id AND company=1) AS companions,
@@ -482,11 +648,30 @@ def create_app(options=None):
                       (e.demo=0 OR ?) AND ((e.status='approved' AND e.date>?) OR e.owner=? OR ?
                       OR EXISTS(SELECT 1 FROM bookings WHERE event=e.id AND user=?))
                       ORDER BY e.date""", (uid, uid, uid, uid, cfg['DEMO'], now(), uid, admin, uid)))
+        result['recaps']=rows('''SELECT c.id,c.body,e.title,u.name,c.image IS NOT NULL AS photo
+          FROM community c JOIN events e ON e.id=c.event JOIN users u ON u.id=c.user
+          WHERE c.approved AND NOT u.blocked AND e.status='approved' AND e.date<=?
+          AND NOT e.private AND (e.demo=0 OR ?) ORDER BY c.id DESC LIMIT 12''',(now(),cfg['DEMO']))
         result['stories']=rows("""SELECT e.id,e.title,e.art,e.date,s.body,s.approved FROM stories s
           JOIN events e ON e.id=s.event JOIN users u ON e.owner=u.id WHERE e.status='approved'
           AND u.blocked=0 AND (s.approved=1 OR ?) ORDER BY e.date DESC LIMIT 50""",(admin,))
         for e in result['events']:
             key=(e['id'],uid)
+            e['slideCount']=one('SELECT count(*) FROM slides WHERE event=?',(e['id'],))[0]
+            if uid==e['owner'] or admin:
+                release=one('SELECT stamp FROM release_times WHERE event=?',(e['id'],))
+                if release: e['releaseAt']=release[0]
+            program=one('SELECT info FROM programs WHERE event=?',(e['id'],))
+            if program: e.update(json.loads(program[0]))
+            e['quiet']=bool(one('SELECT 1 FROM presence WHERE event=? AND user=? AND quiet',key))
+            e['helper']=bool(one('SELECT 1 FROM helpers WHERE event=? AND user=?',key))
+            e['incoming']=[r['sender'] for r in rows('SELECT sender FROM gifts WHERE event=? AND recipient=?',key)]
+            e['sent']=bool(one('SELECT 1 FROM gifts WHERE event=? AND sender=?',key))
+            e['posts']=rows('SELECT c.id,c.body,c.image IS NOT NULL AS photo,u.name FROM community c JOIN users u ON u.id=c.user WHERE c.event=? AND c.approved AND NOT u.blocked ORDER BY c.id DESC',(e['id'],))
+            if e['owner']==uid or admin:
+                e['helpers']=rows('SELECT u.id,u.name FROM helpers h JOIN users u ON u.id=h.user WHERE h.event=?',(e['id'],))
+                e['views']=one('SELECT count(*) FROM views WHERE event=?',(e['id'],))[0]
+                e['tickets']=one('SELECT count(*) FROM bookings WHERE event=?',(e['id'],))[0]
             e['approval']=bool(one('SELECT 1 FROM approval WHERE event=?',(e['id'],)))
             application=one('SELECT status FROM applicants WHERE event=? AND user=?',key)
             e['application']=application[0] if application else None
@@ -495,17 +680,20 @@ def create_app(options=None):
                 e['requests']=rows("SELECT a.user,u.name FROM applicants a JOIN users u ON a.user=u.id WHERE a.event=? AND a.status='pending'",(e['id'],))
             e['queued']=bool(uid and one('SELECT 1 FROM queue WHERE event=? AND user=?',key))
             if e['status']=='approved' and (e['joined'] or e['owner']==uid):
-                e['unread']=one('SELECT count(*) FROM chat WHERE event=? AND user!=? AND id>coalesce((SELECT last FROM seen WHERE event=? AND user=?),0)',(e['id'],uid,e['id'],uid))[0]
+                e['unread']=one('SELECT count(*) FROM chat c WHERE NOT EXISTS(SELECT 1 FROM ignored WHERE user=? AND target=c.user) AND event=? AND user!=? AND id>coalesce((SELECT last FROM seen WHERE event=? AND user=?),0)',(uid,e['id'],uid,e['id'],uid))[0]
             if e['owner']!=uid and not admin:
                 e.pop('promo')
-                if e['private'] and not (e['joined'] and e['status']=='approved'):
+                if e['private'] and not ((e['joined'] or e['helper']) and e['status']=='approved'):
                     e.update(place='Адрес после получения билета',lat=None,lng=None)
             if e.pop('hidden'):
-                e.update(bio='',photo=False)
+                e.update(bio='',photo=False,handle=None)
             e['promoted']=bool(e['promoted'] and e.pop('pro')>now())
             e.pop('pro',None)
             if e['joined']:
                 e.update(dict(one('SELECT used,company FROM bookings WHERE event=? AND user=?',key)))
+                if e['demo']:
+                    simulated=one('SELECT tier,amount AS demoAmount FROM demo_prices WHERE pass=?',(e['ticket'],))
+                    if simulated: e.update(dict(simulated))
                 if e['company']:
                     e['group']=[r['name'] for r in rows("SELECT u.name FROM bookings b JOIN users u ON u.id=b.user WHERE b.event=? AND b.company=1",(e['id'],))]
             if e['joined'] or e['waiting']:
@@ -516,15 +704,25 @@ def create_app(options=None):
                 e['income']=one("SELECT coalesce(sum(amount),0) FROM orders WHERE event=? AND status='paid'",(e['id'],))[0]
                 e['scanned']=one('SELECT count(*) FROM bookings WHERE event=? AND used>0',(e['id'],))[0]
         if me:
+            result['factor']=bool(one('SELECT 1 FROM factors WHERE user=?',(uid,)))
+            result['devices']=rows('''SELECT id,label,stamp,token=? AS current,
+                    (closed=0 AND revision=? AND stamp>?) AS active FROM devices
+                    WHERE user=? ORDER BY id DESC LIMIT 50''',(session['device'],session['version'],now()-14*DAY,uid))
+            result['ignored']=rows('SELECT u.id,u.name FROM users u JOIN ignored i ON u.id=i.target WHERE i.user=?',(uid,))
+            result['prefs']=dict(one('SELECT frame,styles FROM preferences WHERE user=?',(uid,)) or {})
+            result['myHandle']=one('SELECT coalesce((SELECT handle FROM handles WHERE user=?),"")',(uid,))[0]
+            result['background']=bool(one('SELECT 1 FROM backgrounds WHERE user=?',(uid,)))
             result['linked']=bool(one('SELECT 1 FROM telegram WHERE user=?',(uid,)))
             result['followers']=one('SELECT count(*) FROM follows WHERE owner=?',(uid,))[0]
-            result['alerts']=rows('SELECT a.*,e.title FROM alerts a JOIN events e ON a.event=e.id WHERE a.user=? ORDER BY a.id DESC LIMIT 50',(uid,))
+            result['alerts']=rows("SELECT a.*,coalesce(e.title,'Подписка') AS title FROM alerts a LEFT JOIN events e ON a.event=e.id WHERE a.user=? ORDER BY a.id DESC LIMIT 50",(uid,))
             result['following']=[r['owner'] for r in rows('SELECT owner FROM follows WHERE user=?',(uid,))]
             result['me'] = {k: me[k] for k in ('id','name','bio','city','email','admin','until','cover','color','hidden','music','interests','pro','trusted','verified','avatar_ok')}
             result['me']['photo'] = bool(me['avatar'])
-            result['orders'] = rows('SELECT event,tier,amount,created,status FROM orders WHERE user=? ORDER BY created DESC', (uid,))
+            result['orders'] = rows('SELECT event,tier,amount,created,status FROM orders o WHERE coalesce((SELECT user FROM payers WHERE id=o.id),o.user)=? ORDER BY created DESC', (uid,))
         if admin:
             result['users'] = rows('SELECT id,name,email,until,blocked,admin,trusted,avatar IS NOT NULL AS photo,avatar_ok FROM users WHERE email IS NOT NULL')
+            result['community']=rows('SELECT c.id,c.event,c.body,c.image IS NOT NULL AS photo,c.approved,e.title FROM community c JOIN events e ON e.id=c.event ORDER BY c.approved,c.id DESC')
+            result['totals']=dict(one("SELECT coalesce(sum(CASE WHEN event IS NULL THEN amount ELSE 0 END),0) subscriptions,coalesce(sum(CASE WHEN event IS NOT NULL THEN amount ELSE 0 END),0) tickets,count(*) sales FROM orders WHERE status='paid'"))
             result['reports']=rows("SELECT * FROM reports WHERE closed=0")
             result['refunds']=rows("SELECT id,user,event,remote,amount FROM orders WHERE refund=1 AND status='paid'")
             result['sales'] = rows('SELECT user,amount,status,created FROM orders ORDER BY created DESC LIMIT 100')
@@ -532,9 +730,14 @@ def create_app(options=None):
 
     @app.get('/api/guests/<int:eid>')
     def guests(eid):
-        if not g.user or not one('SELECT 1 FROM events WHERE id=? AND owner=?',(eid,g.user['id'])):
+        if not g.user or not one('SELECT 1 FROM events WHERE id=? AND (owner=? OR EXISTS(SELECT 1 FROM helpers WHERE event=? AND user=?))',(eid,g.user['id'],eid,g.user['id'])):
             abort(403)
-        return {'guests': rows("""SELECT u.name,b.used FROM bookings b JOIN users u ON u.id=b.user
+        regulars=rows('''SELECT u.name,count(*) AS visits FROM bookings b
+            JOIN users u ON u.id=b.user JOIN events e ON e.id=b.event
+            WHERE e.owner=? AND b.used>0 AND NOT u.blocked
+            GROUP BY b.user HAVING count(*)>=2 ORDER BY visits DESC''',(g.user['id'],)) if one(
+            'SELECT 1 FROM events WHERE id=? AND owner=?',(eid,g.user['id'])) else []
+        return {'regulars':regulars,'guests': rows("""SELECT u.name,b.used FROM bookings b JOIN users u ON u.id=b.user
                                WHERE b.event=? ORDER BY u.name""",(eid,))}
 
     @app.post('/payments/webhook')
@@ -547,6 +750,65 @@ def create_app(options=None):
         remote = field(data['object'], 'id', 80)
         reconcile(cfg, one('SELECT * FROM orders WHERE remote=?', (remote,)))
         return '', 200
+
+    def account_change(action,uid,d,me):
+        if action=='revoke':
+            db().execute('UPDATE devices SET closed=1 WHERE id=? AND user=? AND token!=?',
+                         (number(d,'id',1,2**53),uid,session['device']))
+        elif action in ('setupFactor','enableFactor','disableFactor','erase'):
+            limit_key='account-'+str(uid)
+            db().execute('DELETE FROM attempts WHERE stamp<?',(now()-600000,))
+            if one('SELECT count(*) FROM attempts WHERE ip=?',(limit_key,))[0]>=12:
+                abort(429,'Попробуйте через 10 минут')
+            db().execute('INSERT INTO attempts VALUES(?,?)',(limit_key,now()))
+            db().commit()
+            if not isinstance(d.get('password'),str) or not check_password_hash(me['password'],d['password']):
+                abort(400,'Проверьте пароль')
+            db().execute('BEGIN IMMEDIATE')
+            factor=one('SELECT * FROM factors WHERE user=?',(uid,))
+            if action=='setupFactor':
+                if factor: abort(409)
+                secret=pyotp.random_base32()
+                db().execute('INSERT OR REPLACE INTO enrollment VALUES(?,?,?,?)',(uid,secret,now()+600000,session['device']))
+                db().commit()
+                return dict(secret=secret,uri=pyotp.TOTP(secret).provisioning_uri(me['email'],issuer_name='TUSA VIP'))
+            if action=='enableFactor':
+                entry=one('SELECT * FROM enrollment WHERE user=? AND expires>? AND device=?',(uid,now(),session['device']))
+                if factor or not entry: abort(409,'Начните настройку заново')
+                if not pyotp.TOTP(entry['secret']).verify(field(d,'code',6)): abort(400,'Неверный код')
+                backup=secrets.token_hex(12)
+                db().execute('INSERT INTO factors(user,secret,backup,tick) VALUES(?,?,?,?)',
+                             (uid,entry['secret'],generate_password_hash(backup),now()//30000))
+                db().execute('DELETE FROM enrollment WHERE user=?',(uid,))
+                rotate(uid)
+                db().commit()
+                return {'backup':backup}
+            if factor and not pyotp.TOTP(factor['secret']).verify(field(d,'code',6)):
+                abort(400,'Неверный код')
+            if action=='erase':
+                if me['admin'] or one("""SELECT 1 FROM events e WHERE e.date>? AND e.status!='canceled'
+                    AND (e.owner=? OR EXISTS(SELECT 1 FROM bookings WHERE event=e.id AND user=?))""",(now(),uid,uid)) or one(
+                    "SELECT 1 FROM orders WHERE user=? AND (status='pending' OR refund=1)",(uid,)):
+                    abort(409,'Сначала завершите события, билеты, платежи и возвраты. Администратор удаляется отдельно.')
+                for table in ('telegram','mailcodes','preferences','handles','backgrounds','devices','chat','community','follows','alerts','applicants','helpers','presence','queue','enrollment'):
+                    db().execute(f'DELETE FROM {table} WHERE user=?',(uid,))
+                db().execute("""UPDATE users SET name='Удалённый профиль',email=NULL,password='',avatar=NULL,
+                    blocked=1,hidden=1,bio='',city='',interests='',music='',trusted=0,version=version+1 WHERE id=?""",(uid,))
+                session.clear()
+            else:
+                rotate(uid)
+            db().execute('DELETE FROM factors WHERE user=?',(uid,))
+        elif action=='ignore':
+            target=number(d,'id',1,2**53)
+            if target==uid or not one('SELECT 1 FROM users WHERE id=?',(target,)): abort(400)
+            if d.get('undo'):
+                db().execute('DELETE FROM ignored WHERE user=? AND target=?',(uid,target))
+            else:
+                db().execute('INSERT OR IGNORE INTO ignored VALUES(?,?)',(uid,target))
+        else:
+            abort(404)
+        db().commit()
+        return {}
 
     @app.post('/api/<action>')
     def change(action):
@@ -597,7 +859,7 @@ def create_app(options=None):
             db().execute('DELETE FROM attempts WHERE stamp<?', (now()-600000,))
             if one('SELECT count(*) FROM attempts WHERE ip=?', (request.remote_addr,))[0] >= 20:
                 abort(429, 'Слишком много попыток. Попробуйте через 10 минут.')
-            db().execute('INSERT INTO attempts VALUES(?,?)', (request.remote_addr,now()))
+            attempt=db().execute('INSERT INTO attempts VALUES(?,?)', (request.remote_addr,now())).lastrowid
             db().commit()
             if action == 'register':
                 if d.get('adult') is not True:
@@ -611,21 +873,57 @@ def create_app(options=None):
             user = one('SELECT * FROM users WHERE email=?', (email,))
             if not user or user['blocked'] or not check_password_hash(user['password'], password):
                 abort(401, 'Проверьте данные для входа или доступ к аккаунту')
+            db().execute('DELETE FROM attempts WHERE rowid=? AND ip=?',(attempt,request.remote_addr))
+            db().commit()
+            return start_login(user)
+        if action=='logout':
+            db().execute('UPDATE devices SET closed=1 WHERE token=?',(session.get('device'),))
+            db().commit()
             session.clear()
-            session.permanent = True
-            session.update(uid=user['id'], version=user['version'])
             return {}
-        if action == 'logout':
-            session.clear()
-            return {}
+        if action=='second':
+            if session.get('deadline',0)<now():
+                abort(409,'Время входа истекло. Введите пароль ещё раз.')
+            db().execute('BEGIN IMMEDIATE')
+            user=one('SELECT * FROM users WHERE id=? AND version=? AND NOT blocked',(session['challenge'],session['revision']))
+            factor=one('SELECT * FROM factors WHERE user=?',(session['challenge'],))
+            if not user or not factor: abort(409,'Начните вход заново')
+            if factor['pause']>now(): abort(429,'Слишком много попыток. Подождите пять минут.')
+            code=field(d,'code',40)
+            tick=now()//30000
+            recovery=len(code)>10 and check_password_hash(factor['backup'],code)
+            if recovery:
+                db().execute('DELETE FROM factors WHERE user=?',(user['id'],))
+                db().execute('UPDATE users SET version=version+1 WHERE id=?',(user['id'],))
+                user=one('SELECT * FROM users WHERE id=?',(user['id'],))
+            elif tick>factor['tick'] and pyotp.TOTP(factor['secret']).verify(code):
+                db().execute('UPDATE factors SET tick=?,failures=0 WHERE user=?',(tick,user['id']))
+            else:
+                failures=factor['failures']+1
+                db().execute('UPDATE factors SET failures=?,pause=? WHERE user=?',
+                             (failures%5,now()+300000 if failures>=5 else 0,user['id']))
+                db().commit()
+                abort(400,'Введите новый код из приложения или резервный код')
+            return dict(issue_device(user),recovered=recovery)
         if not me:
             abort(401, 'Войдите в аккаунт')
         uid = me['id']
         if action in ('approve', 'reject', 'block', 'unblock') and not me['admin']:
             abort(403)
         eid = number(d,'event',1,2**53) if 'event' in d else None
+        if action in ('ignore','setupFactor','enableFactor','disableFactor','revoke','erase'):
+            return account_change(action,uid,d,me)
+        if action=='endSessions':
+            rotate(uid)
+            db().commit()
+            return {}
         if action=='read':
             db().execute('UPDATE alerts SET seen=1 WHERE user=? AND id<=?',(uid,number(d,'id',1,2**53)))
+            db().commit()
+            return {}
+        if action in ('publishPost','removePost'):
+            if not me['admin']: abort(403)
+            db().execute('UPDATE community SET approved=1 WHERE id=?' if action=='publishPost' else 'DELETE FROM community WHERE id=?',(number(d,'id',1,2**53),))
             db().commit()
             return {}
         if action in ('pay','join'):
@@ -639,8 +937,14 @@ def create_app(options=None):
         if action == 'verify':
             if not payments:
                 abort(503)
-            reconcile(cfg, one("SELECT * FROM orders WHERE user=? AND status='pending' AND event IS ?", (uid,eid)))
-            return {}
+            oid=field(d,'order',64,False)
+            order=one("SELECT * FROM orders o WHERE coalesce((SELECT user FROM payers WHERE id=o.id),o.user)=? AND event IS ? AND (?='' OR id=?) ORDER BY created DESC,rowid DESC LIMIT 1",(uid,eid,oid,oid))
+            if not order:
+                abort(404,'Заказ не найден в этом аккаунте. Проверьте, под каким адресом вы вошли.')
+            if not order['remote']:
+                abort(409,'Заказ ещё не передан в ЮKassa. Нажмите «Продолжить оплату».')
+            reconcile(cfg,order)
+            return dict(one('SELECT status,amount,tier FROM orders WHERE id=?',(order['id'],)))
         if action in ('trust','photoOk','photoRemove','resolve','refundCheck','refundDeny'):
             if not me['admin']:
                 abort(403)
@@ -665,6 +969,21 @@ def create_app(options=None):
                        'resolve':'UPDATE reports SET closed=1 WHERE id=?'}[action]
                 db().execute(query,(number(d,'id',1,2**53),))
         elif action == 'profile':
+            if 'frame' in d:
+                frame=field(d,'frame',15)
+                if frame not in ('classic','gold','ice','pulse'): abort(400)
+                db().execute('INSERT OR REPLACE INTO preferences VALUES(?,?,?)',(uid,frame,field(d,'styles',120,False)))
+            if 'handle' in d:
+                handle=field(d,'handle',24,False).lower()
+                if handle and not re.fullmatch('[a-z][a-z0-9_]{2,23}',handle):
+                    abort(400,'Ник должен начинаться с буквы и содержать 3–24 латинских буквы, цифры или _')
+                db().execute('DELETE FROM handles WHERE user=?',(uid,))
+                if handle:
+                    try:
+                        db().execute('INSERT INTO handles VALUES(?,?)',(uid,handle))
+                    except sqlite3.IntegrityError:
+                        abort(409,'Этот ник уже занят')
+
             color = field(d, 'color', 7)
             if not re.fullmatch('#[a-fA-F0-9]{6}', color):
                 abort(400)
@@ -673,6 +992,10 @@ def create_app(options=None):
                 abort(400,'Нужна ссылка HTTPS')
             db().execute('UPDATE users SET music=?,interests=?,hidden=? WHERE id=?',
                          (music,field(d,'interests',160,False),bool(d.get('hidden')),uid))
+            if d.get('background'):
+                db().execute('INSERT OR REPLACE INTO backgrounds VALUES(?,?)',(uid,avatar(d['background'],(1200,600))))
+            elif d.get('clearBg'):
+                db().execute('DELETE FROM backgrounds WHERE user=?',(uid,))
             pic = me['avatar']
             if 'avatar' in d:
                 db().execute('UPDATE users SET avatar_ok=0 WHERE id=?',(uid,))
@@ -688,6 +1011,7 @@ def create_app(options=None):
                          (generate_password_hash(password), uid))
             db().execute('DELETE FROM mailcodes WHERE user=?',(uid,))
             session['version'] += 1
+            db().execute('UPDATE devices SET revision=? WHERE token=?',(session['version'],session['device']))
         elif action in ('create', 'resubmit'):
             if me['until'] <= now():
                 abort(403, 'Создание доступно с активной подпиской')
@@ -706,9 +1030,17 @@ def create_app(options=None):
                 abort(400,'Проверьте стоимость тарифов')
             values+=(lat,lng,bool(d.get('private')),field(d,'promo',32,False).upper(),vip,early,
                      bool(d.get('promoted') and me['pro']>now()))
+            if d.get('private') and values[3].casefold() in (values[0]+' '+values[6]).casefold():
+                abort(400,'Уберите скрытый адрес из названия и описания')
             if action == 'create':
+                nonce=field(d,'submission',64,False)
+                db().execute('BEGIN IMMEDIATE')
+                if nonce and one('SELECT 1 FROM submissions WHERE user=? AND token=?',(uid,nonce)):
+                    return {}
                 event_id=db().execute("""INSERT INTO events(title,genre,city,place,date,cap,description,art,price,lat,lng,private,promo,vip,early,promoted,owner)
                              VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (*values,uid)).lastrowid
+                if nonce:
+                    db().execute('INSERT INTO submissions VALUES(?,?,?)',(uid,nonce,event_id))
             else:
                 changed = db().execute("""UPDATE events SET title=?,genre=?,city=?,place=?,date=?,
                     cap=?,description=?,art=?,price=?,lat=?,lng=?,private=?,promo=?,vip=?,early=?,promoted=?,status='pending',reason=''
@@ -717,12 +1049,38 @@ def create_app(options=None):
                 if not changed:
                     abort(409,'Редактирование недоступно')
                 event_id=d['id']
+            info={k:field(d,k,limit,False) for k,limit in
+                  [('schedule',800),('dress',160),('rules',600),('faq',800),('age',3)]}
+            if info['age'] not in ('','18+','21+','25+'): abort(400,'Проверьте возраст')
+            if d.get('private') and any(values[3].casefold() in v.casefold() for v in info.values()):
+                abort(400,'Уберите скрытый адрес из публичных полей')
+            db().execute('INSERT OR REPLACE INTO programs VALUES(?,?)',(event_id,json.dumps(info)))
             if d.get('approval'):
                 db().execute('INSERT OR IGNORE INTO approval VALUES(?)',(event_id,))
             else:
                 db().execute('DELETE FROM approval WHERE event=?',(event_id,))
             if d.get('poster'):
                 db().execute('INSERT OR REPLACE INTO posters VALUES(?,?)',(event_id,avatar(d['poster'],(1200,675))))
+            if 'slides' in d:
+                images=d['slides']
+                if not isinstance(images,list) or len(images)>2: abort(400)
+                db().execute('DELETE FROM slides WHERE event=?',(event_id,))
+                for slot,image in enumerate(images):
+                    db().execute('INSERT INTO slides VALUES(?,?,?)',(event_id,slot,avatar(image,(960,540))))
+            db().execute('DELETE FROM release_times WHERE event=?',(event_id,))
+            if d.get('releaseAt'):
+                release=number(d,'releaseAt',1,values[4]-1)
+                db().execute('INSERT INTO release_times VALUES(?,?)',(event_id,release))
+            copies=number(d,'weeks',1,6) if action=='create' and 'weeks' in d else 1
+            if values[4]+(copies-1)*7*DAY>now()+730*DAY: abort(400,'Последняя дата выходит за пределы двух лет')
+            for week in range(1,copies):
+                copy=list(values)
+                copy[4]+=week*7*DAY
+                new_id=db().execute("""INSERT INTO events(title,genre,city,place,date,cap,description,art,price,lat,lng,private,promo,vip,early,promoted,owner)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(*copy,uid)).lastrowid
+                for table,columns in [('slides','slot,image'),('programs','info'),('posters','image'),('release_times','stamp')]:
+                    db().execute(f'INSERT INTO {table} SELECT ?,{columns} FROM {table} WHERE event=?',(new_id,event_id))
+                if d.get('approval'): db().execute('INSERT INTO approval VALUES(?)',(new_id,))
         elif action in ('block','unblock'):
             db().execute('BEGIN IMMEDIATE')
             target = number(d,'id',1,2**53)
@@ -739,7 +1097,52 @@ def create_app(options=None):
             if not e:
                 abort(404)
             pair = (eid, uid)
-            if action in ('apply','accept','decline','editLive','publishEdit','denyEdit'):
+            if action=='view':
+                if e['owner']!=uid and e['status']=='approved':
+                    db().execute('INSERT OR IGNORE INTO views VALUES(?,?)',pair)
+            elif action=='post':
+                if e['status']!='approved': abort(403)
+                attended=e['date']<=now() and one('SELECT 1 FROM bookings WHERE event=? AND user=? AND used>0',pair)
+                if not attended and uid!=e['owner']: abort(403)
+                if one('SELECT count(*) FROM community WHERE event=? AND user=?',pair)[0]>=12: abort(409,'Лимит публикаций достигнут')
+                body=field(d,'body',500)
+                image=avatar(d['image'],(1000,700)) if d.get('image') else None
+                db().execute('INSERT INTO community(event,user,body,image) VALUES(?,?,?,?)',(eid,uid,body,image))
+            elif action in ('helper','unhelper','gift','take','revoke','refuse'):
+                if e['status']!='approved' or e['date']<=now(): abort(409)
+                target=number(d,'target',1,2**53) if action!='revoke' else uid
+                if action in ('helper','unhelper'):
+                    if uid!=e['owner']: abort(403)
+                    if target==uid or not one('SELECT 1 FROM users WHERE id=? AND email IS NOT NULL AND blocked=0',(target,)): abort(400,'Проверьте номер профиля')
+                    db().execute('INSERT OR IGNORE INTO helpers VALUES(?,?)' if action=='helper' else 'DELETE FROM helpers WHERE event=? AND user=?',(eid,target))
+                    db().execute('INSERT INTO alerts(user,event,body) VALUES(?,?,?)',(target,eid,'Вы соорганизатор' if action=='helper' else 'Доступ соорганизатора снят'))
+                elif action=='revoke':
+                    db().execute('DELETE FROM gifts WHERE event=? AND sender=?',pair)
+                elif action=='refuse':
+                    db().execute('DELETE FROM gifts WHERE event=? AND sender=? AND recipient=?',(eid,target,uid))
+                else:
+                    sender,recipient=(uid,target) if action=='gift' else (target,uid)
+                    ticket=one('SELECT pass FROM bookings WHERE event=? AND user=? AND used=0',(eid,sender))
+                    if not ticket or recipient==e['owner'] or not one('SELECT 1 FROM users WHERE id=? AND email IS NOT NULL AND NOT blocked',(recipient,)):
+                        abort(409,'Билет или получатель недоступны')
+                    if one('SELECT 1 FROM bookings WHERE event=? AND user=?',(eid,recipient)) or one("SELECT 1 FROM orders WHERE event=? AND user=? AND status IN ('paid','pending')",(eid,recipient)):
+                        abort(409,'У получателя уже есть билет или заказ')
+                    if one('SELECT 1 FROM approval WHERE event=?',(eid,)) and not one("SELECT 1 FROM applicants WHERE event=? AND user=? AND status='accepted'",(eid,recipient)):
+                        abort(409,'Сначала организатор должен одобрить заявку получателя')
+                    if one("SELECT 1 FROM orders WHERE event=? AND user=? AND status='paid' AND refund=1",(eid,sender)): abort(409)
+                    if action=='gift':
+                        db().execute('INSERT OR REPLACE INTO gifts VALUES(?,?,?,?)',(eid,sender,recipient,ticket[0]))
+                        db().execute("INSERT INTO alerts(user,event,body) VALUES(?,?,'Вам подарили билет · подтвердите получение')",(recipient,eid))
+                    else:
+                        if not db().execute('DELETE FROM gifts WHERE event=? AND sender=? AND recipient=? AND pass=?',(eid,sender,recipient,ticket[0])).rowcount: abort(403)
+                        code=secrets.token_hex(12).upper()
+                        db().execute("INSERT OR IGNORE INTO payers SELECT id,user FROM orders WHERE event=? AND user=? AND status='paid'",(eid,sender))
+                        db().execute("UPDATE orders SET user=?,code=? WHERE event=? AND user=? AND status='paid'",(recipient,code,eid,sender))
+                        db().execute('UPDATE bookings SET user=?,pass=?,company=0 WHERE event=? AND user=?',(recipient,code,eid,sender))
+                        db().execute('DELETE FROM queue WHERE event=? AND user=?',pair)
+                        db().execute('DELETE FROM gifts WHERE event=? AND recipient=?',pair)
+                        db().execute("INSERT INTO alerts(user,event,body) VALUES(?,?,'Подарок принят · прежний QR отключён')",(sender,eid))
+            elif action in ('apply','accept','decline','editLive','publishEdit','denyEdit'):
                 if e['status']!='approved' or e['date']<=now(): abort(409)
                 if action=='apply':
                     if e['owner']==uid or not one('SELECT 1 FROM approval WHERE event=?',(eid,)): abort(403)
@@ -772,7 +1175,7 @@ def create_app(options=None):
                 db().execute('UPDATE stories SET approved=1 WHERE event=?' if action=='publishStory'
                              else 'DELETE FROM stories WHERE event=?',(eid,))
             elif action=='scan':
-                if e['owner']!=uid:
+                if e['owner']!=uid and not one('SELECT 1 FROM helpers WHERE event=? AND user=?',pair):
                     abort(403)
                 code=field(d,'code',50).upper()
                 if e['status']!='approved' or not e['date']-DAY<=now()<=e['date']+DAY:
@@ -807,8 +1210,10 @@ def create_app(options=None):
                 if e['status']=='canceled' or (action!='cancel' and e['status']!='pending') or e['date']<=now():
                     abort(409,'Статус события изменился')
                 reason = field(d,'reason',200) if action=='reject' else ''
-                db().execute('UPDATE events SET status=?,reason=? WHERE id=?',
-                             ({'approve':'approved','reject':'rejected','cancel':'canceled'}[action], reason, eid))
+                status={'approve':'approved','reject':'rejected','cancel':'canceled'}[action]
+                if action=='approve' and one('SELECT 1 FROM release_times WHERE event=? AND stamp>?',(eid,now())):
+                    status='scheduled'
+                db().execute('UPDATE events SET status=?,reason=? WHERE id=?',(status,reason,eid))
             elif action in ('join','leave') and e['price'] and not e['demo']:
                 abort(409,'Для платного события нужен билет')
             elif action == 'leave':
@@ -827,9 +1232,19 @@ def create_app(options=None):
             elif action == 'like':
                 db().execute('INSERT OR IGNORE INTO likes VALUES(?,?)',pair)
             elif action == 'join':
+                if one('SELECT 1 FROM bookings WHERE event=? AND user=?',pair): return {}
                 if e['owner']==uid or one('SELECT count(*) FROM bookings WHERE event=?',(eid,))[0]>=e['cap']:
                     abort(409,'Запись недоступна или места закончились')
-                db().execute('INSERT OR IGNORE INTO bookings(event,user,pass) VALUES(?,?,?)',(*pair,secrets.token_hex(12).upper()))
+                code=secrets.token_hex(12).upper()
+                db().execute('INSERT OR IGNORE INTO bookings(event,user,pass) VALUES(?,?,?)',(*pair,code))
+                if e['demo'] and e['price']:
+                    tier=field(d,'tier',20,False) or 'Standard'
+                    value={'Standard':e['price'],'VIP':e['vip'],'Early Bird':e['early']}.get(tier)
+                    if not value or (tier=='Early Bird' and e['date']<=now()+DAY): abort(409,'Тариф недоступен')
+                    promo=field(d,'promo',32,False).upper()
+                    if promo and promo!=e['promo']: abort(400,'Промокод не подходит')
+                    return_value=max(1,value*90//100) if promo else value
+                    db().execute('INSERT OR REPLACE INTO demo_prices VALUES(?,?,?)',(code,tier,return_value))
             else:
                 abort(404)
         db().commit()

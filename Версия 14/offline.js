@@ -1,5 +1,5 @@
 // Only included in the separate demo, never served by the application.
-const storageKey='tusa-v9-demo'
+const storageKey='tusa-v14-demo'
 let local
 try{local=JSON.parse(localStorage.getItem(storageKey))}catch{}
 if(!local){
@@ -14,6 +14,7 @@ if(!local){
 }
 function simulate(action,d){
  const l=structuredClone(local)
+ for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
   case 'demo':l.me=l.account;break
@@ -48,7 +49,21 @@ function simulate(action,d){
    l.orders.unshift({user:l.me.id,status:'paid',amount:d.tier==='PRO'?999:l.price,created:Date.now()})
    l.sales=l.orders
    break
+  case 'post':l.community??=[];l.community.push({id:Date.now(),event:e.id,body:d.body,name:l.me.name,photo:d.image});break
+  case 'publishPost':case 'removePost':{
+   const post=l.community.find(x=>x.id===d.id)
+   const event=l.events.find(x=>x.id===post.event)
+   event.posts??=[]
+   if(action==='publishPost'){post.approved=true;event.posts.push(post)}
+   else{event.posts=event.posts.filter(x=>x.id!==post.id);l.community=l.community.filter(x=>x.id!==post.id)}
+   break
+  }
   case 'profile':{
+   l.prefs={frame:d.frame,styles:d.styles}
+   l.myHandle=d.handle.toLowerCase()
+   if(d.background)l.background=d.background
+   else if(d.clearBg)l.background=null
+   delete d.background
    const {avatar,...rest}=d
    Object.assign(l.me,rest)
    if(avatar!==undefined)l.me.photo=avatar
@@ -56,11 +71,14 @@ function simulate(action,d){
   }
   case 'resubmit':Object.assign(e,d,{reason:'',status:'pending'});break
   case 'create':
+   if(d.submission&&l.events.some(x=>x.submission===d.submission))break
    if(l.me.until<=Date.now())throw Error('Включите демоподписку')
-   l.events.unshift({...d,id:Date.now(),owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
+   const first=Date.now()
+   for(let week=0;week<(d.weeks||1);week++)l.events.unshift({...d,date:d.date+week*604800000,id:first+week,owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
    break
   case 'demoBuy':
-   if(d.promo&&d.promo.toUpperCase()!==(e.promo||'PULSE'))throw Error('Промокод не подходит')
+   if(!e.remaining||e.joined)throw Error('Нет мест или билет уже получен')
+   if(d.promo&&d.promo.toUpperCase()!==(e.demo?'PULSE':e.promo))throw Error('Промокод не подходит')
    if(!e.joined&&e.remaining>0){
     e.buyer=l.me.id;e.remaining--;e.joined=true;e.ticket='DEMO-'+e.id;e.tier=d.tier
     e.amount=Math.max(1,Math.floor(({Standard:e.price,VIP:e.vip,'Early Bird':e.early}[d.tier])*(d.promo?.length?0.9:1)))
@@ -70,7 +88,7 @@ function simulate(action,d){
   case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.companions=0;e.company=false}break
   case 'like':case 'unlike':e.liked=action==='like';break
   case 'approve':case 'reject':case 'cancel':
-   e.status={approve:'approved',reject:'rejected',cancel:'canceled'}[action]
+   e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
    e.reason=d.reason;break
   case 'trust':l.account.trusted=!l.account.trusted;break
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
@@ -83,6 +101,7 @@ function simulate(action,d){
  if(action==='scan')return {guest:l.me.name}
  const view=structuredClone(l)
  for(const item of view.events){
+  if(item.owner===l.account.id)item.handle=l.account.hidden?null:l.myHandle
   if(!view.me||item.buyer!==undefined&&view.me.id!==item.buyer){item.joined=false;item.ticket=null;item.company=false;item.group=[]}
   if(item.private&&!item.joined&&!view.me?.admin&&item.owner!==view.me?.id){item.lat=item.lng=null;item.place='Адрес после получения билета'}
  }
