@@ -76,6 +76,30 @@ class PulseTests(test_site.unittest.TestCase):
             self.post(client,'reset',info,400)
             self.post(client,'login',info)
 
+    def test_verify_mail(self):
+        with patch.dict('os.environ',{'SMTP_HOST':'example.org','SMTP_FROM':'no-reply@example.org'}),patch('server.smtplib.SMTP_SSL') as transport:
+            app=server.create_app(dict(DATABASE=self.app.config['DATABASE'],DEMO=False))
+            client=app.test_client()
+            self.post(client,'login',self.payload)
+            self.post(client,'pay',{},403)
+            send=transport.return_value.__enter__.return_value.send_message
+            info=dict(purpose='verify')
+            send.side_effect=OSError()
+            self.post(client,'sendmail',info,502)
+            send.side_effect=None
+            self.post(client,'sendmail',info)
+            msg=send.call_args.args[0]
+            self.assertEqual(msg['To'],self.payload['email'])
+            code=msg.get_content().split()[-1]
+            self.post(client,'sendmail',info,429)
+            self.post(client,'reset',dict(info,token='wrong'),400)
+            self.assertFalse(self.state(client)['me']['verified'])
+            with patch('server.now',return_value=server.now()+901000):
+                self.post(client,'reset',dict(info,token=code),400)
+            self.post(client,'reset',dict(info,token=code))
+            self.post(client,'reset',dict(info,token=code),400)
+            self.assertTrue(self.state(client)['me']['verified'])
+
     def test_chat(self):
         self.public_event()
         path='/chat/1'

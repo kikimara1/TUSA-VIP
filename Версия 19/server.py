@@ -1,4 +1,6 @@
 """TUSA VIP v2. Times in the API are UTC milliseconds."""
+import finance
+import hmac
 import json
 from flask import redirect
 import pyotp
@@ -200,9 +202,9 @@ def seed():
     db().commit()
 
 
-def gateway(cfg, method, path='', **kwargs):
+def gateway(cfg, method, path='', resource='payments', **kwargs):
     try:
-        response = requests.request(method, 'https://api.yookassa.ru/v3/payments'+path,
+        response = requests.request(method, 'https://api.yookassa.ru/v3/'+resource+path,
                                     auth=(cfg['SHOP'], cfg['KEY']), timeout=10, **kwargs)
         response.raise_for_status()
         result = response.json()
@@ -221,7 +223,7 @@ def checkout(cfg, uid, eid=None, options=None):
     tier = field(options,'tier',20,False) or ('Standard' if eid else 'VIP')
     if not eid and tier not in ('VIP','PRO'):
         abort(400)
-    amount = 999 if tier=='PRO' else cfg['PRICE']
+    amount = cfg['PRO_PRICE'] if tier=='PRO' else cfg['PRICE']
     if eid:
         event = one("SELECT * FROM events WHERE id=? AND status='approved' AND date>? AND demo=0",(eid,now()))
         if not event or event['owner']==uid or not event['price'] or one(
@@ -261,6 +263,8 @@ def checkout(cfg, uid, eid=None, options=None):
         key = secrets.token_hex(16)
         db().execute('INSERT INTO orders(id,user,amount,created,event,tier) VALUES(?,?,?,?,?,?)',
                      (key, uid, amount, now(),eid,tier))
+        if eid:
+            db().execute('INSERT INTO rates(sale,bps) VALUES(?,?)',(key,cfg['FEE_BPS']))
         order = one('SELECT * FROM orders WHERE id=?', (key,))
     db().commit()
     tier=order['tier']
@@ -305,6 +309,13 @@ def reconcile(cfg, order):
         changed = db().execute("UPDATE orders SET status='paid',paid_at=? WHERE id=? AND status='pending'",
                                (stamp, order['id'])).rowcount
         if changed and order['event']:
+            event=one('SELECT status FROM events WHERE id=?',(order['event'],))
+            if event['status']=='canceled':
+                db().execute('UPDATE orders SET refund=1 WHERE id=?',(order['id'],))
+                db().execute("INSERT INTO alerts(user,event,body) VALUES(?,?,'Событие отменено. Заявка на возврат создана.')",
+                             (order['user'],order['event']))
+                db().commit()
+                return
             code=secrets.token_hex(12).upper()
             db().execute('INSERT INTO bookings(event,user,pass) VALUES(?,?,?)',(order['event'],order['user'],code))
             db().execute('UPDATE orders SET code=? WHERE id=?',(code,order['id']))
@@ -330,8 +341,14 @@ def create_app(options=None):
                SESSION_COOKIE_NAME='tusa_v6_test' if test_shop else 'tusa_v6', PERMANENT_SESSION_LIFETIME=timedelta(days=14),
                PUBLIC=os.getenv('PUBLIC_URL', '').rstrip('/'), SHOP=os.getenv('YOOKASSA_SHOP_ID'),
                KEY=os.getenv('YOOKASSA_SECRET_KEY'), TEST_SHOP=test_shop,
+               PRO_PRICE=int(os.getenv('PRO_PRICE_RUB','999')),
+               FEE_BPS=int(os.getenv('TUSA_FEE_BPS','0')),
                PRICE=int(os.getenv('PRICE_RUB','499')), DEMO=os.getenv('TUSA_DEMO','1')=='1')
     cfg.update(options or {})
+    if not 0 <= cfg['FEE_BPS'] <= 10000:
+        raise ValueError('TUSA_FEE_BPS')
+    if not 1 <= cfg['PRO_PRICE'] <= 100000:
+        raise ValueError('PRO_PRICE_RUB')
     if not 1 <= cfg['PRICE'] <= 100000:
         raise ValueError('PRICE_RUB')
     if cfg['PUBLIC']:
@@ -350,7 +367,7 @@ def create_app(options=None):
 
     with app.app_context():
         g.app_db = cfg['DATABASE']
-        db().executescript(SCHEMA)
+        db().executescript(SCHEMA+finance.SCHEMA)
         if cfg['DEMO']:
             seed()
 
@@ -408,6 +425,16 @@ def create_app(options=None):
 
     @app.errorhandler(HTTPException)
     def error(exc):
+        if request.method=='GET' and request.accept_mimetypes.best=='text/html' and exc.code in (403,404):
+            title='Страница не найдена' if exc.code==404 else 'Доступ ограничен'
+            return f'''<!doctype html><html lang="ru"><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>{title} · TUSA VIP</title><style>
+              body{{background:radial-gradient(ellipse at top left,#30224b,#0d0e14 65%);min-height:100vh;
+              display:grid;place-items:center;margin:0;color:white;font:18px Arial;text-align:center}}
+              b{{color:#c0ff52;font-size:58px}}a{{display:inline-block;background:#c0ff52;
+              padding:14px 22px;color:#101115;text-decoration:none;border-radius:32px}}
+              </style><main><b>{exc.code}</b><h1>{title}</h1><a href="/">Открыть афишу</a></main></html>''',exc.code
         return {'error': exc.description}, exc.code
 
     telegram=bool(cfg['PUBLIC'] and os.getenv('TELEGRAM_CLIENT_ID') and os.getenv('TELEGRAM_CLIENT_SECRET'))
@@ -447,6 +474,7 @@ def create_app(options=None):
         return send_from_directory(ROOT,request.path[1:])
 
     @app.get('/')
+    @app.get('/venues')
     def index():
         return send_from_directory(ROOT, 'index.html')
 
@@ -632,7 +660,7 @@ def create_app(options=None):
                 if db().execute('INSERT OR IGNORE INTO reminders VALUES(?,?,?,?)',(uid,target,start,body)).rowcount:
                     db().execute('INSERT INTO alerts(user,event,body) VALUES(?,?,?)',(uid,target,body))
             if notices: db().commit()
-        result = dict(telegram=telegram,mail=mail,price=cfg['PRICE'], payments=payments, test=cfg['TEST_SHOP'], me=None,
+        result = dict(telegram=telegram,mail=mail,price=cfg['PRICE'],proPrice=cfg['PRO_PRICE'],feeBps=cfg['FEE_BPS'], payments=payments, test=cfg['TEST_SHOP'], me=None,
                       events=rows("""SELECT e.*,EXISTS(SELECT 1 FROM posters WHERE event=e.id) AS poster,u.name AS host,(SELECT handle FROM handles WHERE user=u.id) AS handle,u.hidden,u.trusted,u.pro,
                       (u.avatar IS NOT NULL AND u.avatar_ok=1) AS photo,
                       (SELECT round(avg(r.stars),1) FROM ratings r JOIN events ev ON ev.id=r.event WHERE ev.owner=e.owner) AS rating,
@@ -714,19 +742,36 @@ def create_app(options=None):
             result['background']=bool(one('SELECT 1 FROM backgrounds WHERE user=?',(uid,)))
             result['linked']=bool(one('SELECT 1 FROM telegram WHERE user=?',(uid,)))
             result['followers']=one('SELECT count(*) FROM follows WHERE owner=?',(uid,))[0]
-            result['alerts']=rows("SELECT a.*,coalesce(e.title,'Подписка') AS title FROM alerts a LEFT JOIN events e ON a.event=e.id WHERE a.user=? ORDER BY a.id DESC LIMIT 50",(uid,))
+            result['alerts']=rows("SELECT a.*,coalesce(e.title,CASE WHEN a.body LIKE 'Подписка%' THEN 'Подписка' ELSE 'Финансы' END) AS title FROM alerts a LEFT JOIN events e ON a.event=e.id WHERE a.user=? ORDER BY a.id DESC LIMIT 50",(uid,))
             result['following']=[r['owner'] for r in rows('SELECT owner FROM follows WHERE user=?',(uid,))]
             result['me'] = {k: me[k] for k in ('id','name','bio','city','email','admin','until','cover','color','hidden','music','interests','pro','trusted','verified','avatar_ok')}
             result['me']['photo'] = bool(me['avatar'])
-            result['orders'] = rows('SELECT event,tier,amount,created,status FROM orders o WHERE coalesce((SELECT user FROM payers WHERE id=o.id),o.user)=? ORDER BY created DESC', (uid,))
+            result['orders'] = rows('''SELECT o.event,o.tier,o.amount,o.created,o.status,o.refund,e.title
+                FROM orders o LEFT JOIN events e ON e.id=o.event
+                WHERE coalesce((SELECT user FROM payers WHERE id=o.id),o.user)=? ORDER BY o.created DESC''',(uid,))
         if admin:
             result['users'] = rows('SELECT id,name,email,until,blocked,admin,trusted,avatar IS NOT NULL AS photo,avatar_ok FROM users WHERE email IS NOT NULL')
             result['community']=rows('SELECT c.id,c.event,c.body,c.image IS NOT NULL AS photo,c.approved,e.title FROM community c JOIN events e ON e.id=c.event ORDER BY c.approved,c.id DESC')
             result['totals']=dict(one("SELECT coalesce(sum(CASE WHEN event IS NULL THEN amount ELSE 0 END),0) subscriptions,coalesce(sum(CASE WHEN event IS NOT NULL THEN amount ELSE 0 END),0) tickets,count(*) sales FROM orders WHERE status='paid'"))
             result['reports']=rows("SELECT * FROM reports WHERE closed=0")
-            result['refunds']=rows("SELECT id,user,event,remote,amount FROM orders WHERE refund=1 AND status='paid'")
+            result['refunds']=rows('''SELECT o.id,o.event,o.remote,o.amount,e.title,e.status AS eventStatus,
+                coalesce(p.user,o.user) AS payer,j.token IS NOT NULL AS started,j.remote AS job
+                FROM orders o JOIN events e ON e.id=o.event LEFT JOIN payers p ON p.id=o.id
+                LEFT JOIN refund_jobs j ON j.sale=o.id WHERE o.refund=1 AND o.status='paid' ORDER BY o.created''')
+            result['transfers']=rows('''SELECT t.*,u.name FROM transfers t JOIN users u ON u.id=t.owner
+                ORDER BY (t.status IN ('requested','processing')) DESC,t.id DESC''')
+            result['fees']=one("SELECT coalesce(sum(fee),0) FROM settlement_sales WHERE status='paid' AND refund!=1")[0]
             result['sales'] = rows('SELECT user,amount,status,created FROM orders ORDER BY created DESC LIMIT 100')
         return result
+
+    @app.get('/api/finance')
+    @app.get('/api/finance.csv')
+    def financial_report():
+        if not g.user: abort(401,'Войдите в аккаунт')
+        db().execute('BEGIN')
+        if request.path.endswith('.csv'):
+            return finance.csv_report(db(),g.user['id'],now())
+        return finance.statement(db(),g.user['id'],now())
 
     @app.get('/api/guests/<int:eid>')
     def guests(eid):
@@ -747,6 +792,11 @@ def create_app(options=None):
         data = request.get_json()
         if not isinstance(data, dict) or not isinstance(data.get('object'), dict):
             abort(400)
+        if data.get('event')=='refund.succeeded':
+            payment_id=field(data['object'],'payment_id',80)
+            order=one("SELECT * FROM orders WHERE remote=? AND status='paid' AND event IS NOT NULL",(payment_id,))
+            if order: finance.check_return(db(),order,cfg,gateway)
+            return '',204
         remote = field(data['object'], 'id', 80)
         reconcile(cfg, one('SELECT * FROM orders WHERE remote=?', (remote,)))
         return '', 200
@@ -786,6 +836,9 @@ def create_app(options=None):
             if factor and not pyotp.TOTP(factor['secret']).verify(field(d,'code',6)):
                 abort(400,'Неверный код')
             if action=='erase':
+                ledger=finance.statement(db(),uid,now())
+                if any(ledger[key] for key in ('balance','held','reserved','reviewing')):
+                    abort(409,'Сначала завершите расчёты по билетам в разделе «Финансы».')
                 if me['admin'] or one("""SELECT 1 FROM events e WHERE e.date>? AND e.status!='canceled'
                     AND (e.owner=? OR EXISTS(SELECT 1 FROM bookings WHERE event=e.id AND user=?))""",(now(),uid,uid)) or one(
                     "SELECT 1 FROM orders WHERE user=? AND (status='pending' OR refund=1)",(uid,)):
@@ -823,6 +876,9 @@ def create_app(options=None):
             if purpose not in ('reset','verify') or (purpose=='verify' and not me):
                 abort(403)
             user=me if purpose=='verify' else one('SELECT * FROM users WHERE email=? AND blocked=0',(field(d,'email',254).lower(),))
+            def digest(code):
+                value=f"{user['id']}:{purpose}:{code}".encode()
+                return hmac.digest(cfg['SECRET_KEY'],value,'sha256').hex()
             if action=='sendmail':
                 db().execute('DELETE FROM attempts WHERE stamp<?',(now()-600000,))
                 if one('SELECT count(*) FROM attempts WHERE ip=?',(request.remote_addr,))[0]>=15:
@@ -831,21 +887,37 @@ def create_app(options=None):
                 db().commit()
                 if not user:
                     return {}
-                token=secrets.token_hex(8)
+                if purpose=='verify' and user['verified']:
+                    abort(409,'Почта уже подтверждена')
+                token=f'{secrets.randbelow(100000000):08d}'
+                stamp=now()
+                db().execute('BEGIN IMMEDIATE')
+                previous=one('SELECT expiry FROM mailcodes WHERE user=? AND purpose=?',(user['id'],purpose))
+                if previous and previous['expiry']>stamp+840000:
+                    abort(429,'Повторите отправку через минуту')
+                key=digest(token)
+                db().execute('INSERT OR REPLACE INTO mailcodes VALUES(?,?,?,?)',(user['id'],purpose,key,stamp+900000))
+                db().commit()
                 msg=EmailMessage()
-                msg['From'],msg['To'],msg['Subject']=os.environ['SMTP_FROM'],user['email'],'TUSA VIP'
+                msg['From'],msg['To'],msg['Subject']=os.environ['SMTP_FROM'],user['email'],'TUSA VIP · '+('Код подтверждения почты' if purpose=='verify' else 'Сброс пароля')
                 msg.set_content(('Сброс пароля' if purpose=='reset' else 'Подтверждение почты')+' · код на 15 минут: '+token)
                 try:
                     with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),timeout=10,context=ssl.create_default_context()) as client:
                         if os.getenv('SMTP_USER'):
                             client.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD'])
                         client.send_message(msg)
-                except (OSError,KeyError):
-                    abort(502,'Ошибка отправки письма')
-                db().execute('INSERT OR REPLACE INTO mailcodes VALUES(?,?,?,?)',(user['id'],purpose,token,now()+900000))
+                except (OSError,KeyError,ValueError):
+                    db().execute('DELETE FROM mailcodes WHERE user=? AND purpose=? AND token=?',(user['id'],purpose,key))
+                    db().commit()
+                    abort(502,'Не удалось отправить письмо. Повторите попытку.')
             else:
+                db().execute('DELETE FROM attempts WHERE stamp<?',(now()-600000,))
+                if one('SELECT count(*) FROM attempts WHERE ip=?',(request.remote_addr,))[0]>=20:
+                    abort(429,'Слишком много попыток. Попробуйте через 10 минут.')
+                db().execute('INSERT INTO attempts VALUES(?,?)',(request.remote_addr,now()))
+                db().commit()
                 if not user or not db().execute('DELETE FROM mailcodes WHERE user=? AND purpose=? AND token=? AND expiry>?',
-                    (user['id'],purpose,field(d,'token',32),now())).rowcount:
+                    (user['id'],purpose,digest(field(d,'token',32)),now())).rowcount:
                     abort(400,'Код неверный или устарел')
                 if purpose=='reset':
                     _,password=credentials(d)
@@ -908,6 +980,8 @@ def create_app(options=None):
         if not me:
             abort(401, 'Войдите в аккаунт')
         uid = me['id']
+        if mail and not me['verified'] and action in ('pay','create','resubmit','payoutRequest'):
+            abort(403,'Подтвердите почту в профиле')
         if action in ('approve', 'reject', 'block', 'unblock') and not me['admin']:
             abort(403)
         eid = number(d,'event',1,2**53) if 'event' in d else None
@@ -944,30 +1018,20 @@ def create_app(options=None):
             if not order['remote']:
                 abort(409,'Заказ ещё не передан в ЮKassa. Нажмите «Продолжить оплату».')
             reconcile(cfg,order)
-            return dict(one('SELECT status,amount,tier FROM orders WHERE id=?',(order['id'],)))
-        if action in ('trust','photoOk','photoRemove','resolve','refundCheck','refundDeny'):
-            if not me['admin']:
-                abort(403)
-            if action.startswith('refund'):
-                oid=field(d,'order',40)
-                order=one("SELECT * FROM orders WHERE id=? AND refund=1 AND status='paid'",(oid,))
-                if not order:
-                    abort(409)
-                if action=='refundDeny':
-                    db().execute('UPDATE orders SET refund=2 WHERE id=?',(oid,))
-                else:
-                    data=gateway(cfg,'GET','/'+order['remote'])
-                    refunded=data.get('refunded_amount',{})
-                    if data.get('id')!=order['remote'] or refunded.get('currency')!='RUB' or refunded.get('value')!=f"{order['amount']}.00":
-                        abort(409,'Полный возврат ещё не подтверждён ЮKassa')
-                    db().execute("UPDATE orders SET status='refunded' WHERE id=?",(oid,))
-                    db().execute('DELETE FROM bookings WHERE user=? AND event=?',(order['user'],order['event']))
-            else:
-                query={'trust':'UPDATE users SET trusted=1-trusted WHERE id=?',
-                       'photoOk':'UPDATE users SET avatar_ok=1 WHERE id=?',
-                       'photoRemove':'UPDATE users SET avatar=NULL,avatar_ok=0 WHERE id=?',
-                       'resolve':'UPDATE reports SET closed=1 WHERE id=?'}[action]
-                db().execute(query,(number(d,'id',1,2**53),))
+            return dict(one('SELECT status,amount,tier,refund FROM orders WHERE id=?',(order['id'],)))
+        if action in ('payoutRequest','payoutClaim','payoutReject','payoutSent'):
+            return finance.payout(db(),me,action,d,now())
+        if action in ('refundCheck','refundDeny','refundSend'):
+            if not me['admin']: abort(403)
+            if action!='refundDeny' and not payments: abort(503,'Магазин не подключён')
+            return finance.refund(db(),field(d,'order',40),action,cfg,gateway,now())
+        if action in ('trust','photoOk','photoRemove','resolve'):
+            if not me['admin']: abort(403)
+            query={'trust':'UPDATE users SET trusted=1-trusted WHERE id=?',
+                   'photoOk':'UPDATE users SET avatar_ok=1 WHERE id=?',
+                   'photoRemove':'UPDATE users SET avatar=NULL,avatar_ok=0 WHERE id=?',
+                   'resolve':'UPDATE reports SET closed=1 WHERE id=?'}[action]
+            db().execute(query,(number(d,'id',1,2**53),))
         elif action == 'profile':
             if 'frame' in d:
                 frame=field(d,'frame',15)
