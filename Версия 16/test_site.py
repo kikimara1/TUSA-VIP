@@ -110,6 +110,8 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(response.status_code,200)
         self.assertEqual(expiry+30*DAY,self.state(self.user)['me']['until'])
         with patch('server.now',return_value=expiry+31*DAY):
+            self.post(self.user,'create',self.event,401)
+            self.post(self.user,'login',self.payload)
             self.post(self.user,'create',self.event,403)
 
     def test_moderation_and_capacity(self):
