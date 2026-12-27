@@ -3,7 +3,7 @@ import csv
 import io
 import re
 import secrets
-import sqlite3
+import sqlcipher3 as sqlite3
 from datetime import datetime, timezone
 
 from flask import abort, Response
@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS transfers(
     id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
     amount INTEGER NOT NULL CHECK(amount>0), status TEXT NOT NULL DEFAULT 'requested',
     created INTEGER NOT NULL, updated INTEGER NOT NULL, operator INTEGER, reference TEXT UNIQUE, reason TEXT);
+CREATE TRIGGER IF NOT EXISTS audit_transfer AFTER UPDATE OF status ON transfers
+WHEN old.status!=new.status BEGIN
+    INSERT INTO audit(stamp,actor,action,subject) VALUES(new.updated,new.operator,new.status,new.id);
+END;
 CREATE UNIQUE INDEX IF NOT EXISTS active_transfer ON transfers(owner)
     WHERE status IN ('requested','processing');
 CREATE TABLE IF NOT EXISTS refund_jobs(
