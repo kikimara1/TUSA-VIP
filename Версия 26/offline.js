@@ -32,14 +32,17 @@ async function openProfile(action,d){
   if(record)throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
   const salt=crypto.getRandomValues(new Uint8Array(16))
   const id=1000+crypto.getRandomValues(new Uint32Array(1))[0]
-  record={email,id,name:d.name,salt,hash:await verifier(d.password,salt)}
+  if(!(d.adult&&d.privacy&&d.terms&&d.legalRevision===DEMO.legalRevision))throw Error('Подтвердите условия регистрации')
+  const accepted=['adult','terms','privacy'].map(kind=>({kind,revision:d.legalRevision,stamp:Date.now()}))
+  record={email,id,accepted,name:d.name,salt,hash:await verifier(d.password,salt)}
   await browserRecord('accounts','add',record)
  }else if(!record||record.hash!==await verifier(d.password,record.salt)){
   throw Error('Проверьте почту и пароль')
  }
  const saved=await browserRecord('profiles','get',record.id)
  const profile=saved?.data??freshLocal()
- if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id})
+ if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id,hidden:true})
+ profile.accepted??=record.accepted||[]
  profile.me=profile.account
  return profile
 }
@@ -63,6 +66,19 @@ async function simulate(action,d){
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
+  case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
+  case 'trust':case 'refuseHost':case 'revokeHost':
+   l.account.trusted=action==='trust'
+   if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
+   break
+  case 'supportNew':case 'supportReply':case 'supportOpen':case 'supportClose':{
+   l.cases??=[]
+   if(action==='supportNew')l.cases.unshift({id:Date.now(),topic:d.topic,user:l.me.id,name:l.me.name,event:d.event,messages:[]})
+   const t=d.id?l.cases.find(x=>x.id===d.id):l.cases[0]
+   t.closed=action==='supportClose'
+   t.messages.push({body:d.body||(t.closed?'Обращение закрыто':'Обращение открыто повторно'),stamp:Date.now(),staff:l.me.admin})
+   break
+  }
   case 'reset':
    if(d.purpose!=='verify'||demoCode?.id!==l.me.id||demoCode.expires<Date.now()||d.token!==demoCode.value)throw Error('Код неверный или устарел')
    l.me.demoVerified=true
@@ -118,6 +134,7 @@ async function simulate(action,d){
    else if(d.clearBg)l.background=null
    delete d.background
    const {avatar,...rest}=d
+   if(l.me.hidden!==d.hidden)(l.accepted??=[]).unshift({kind:d.hidden?'hide':'publish',revision:d.legalRevision,stamp:Date.now()})
    Object.assign(l.me,rest)
    if(avatar!==undefined)l.me.photo=avatar
    break
@@ -143,7 +160,7 @@ async function simulate(action,d){
   case 'approve':case 'reject':case 'cancel':
    e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
    e.reason=d.reason;break
-  case 'trust':l.account.trusted=!l.account.trusted;break
+
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
  }
  if(['join','demoBuy','queue'].includes(action))l.alerts.unshift({id:Date.now(),stamp:Date.now(),event:e.id,title:e.title,body:action==='queue'?'Вы в листе ожидания':'Билет получен'})

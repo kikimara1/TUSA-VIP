@@ -520,6 +520,14 @@ dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 .notice small{color:#babac7}.notice span{font-weight:400;font-size:14px}
 .inboxTabs{gap:6px;flex-wrap:wrap}.inboxTabs button{font-size:13px;padding:9px 10px}
 #alarmTime{display:block;width:100%;margin:8px 0;background:#252632;color:white;padding:13px;border-radius:12px}
+.rules,.policy details,.safety details{padding:14px 0;border-bottom:1px solid #ffffff20}
+.rules summary,.policy summary,.safety summary{font-weight:650;cursor:pointer;line-height:1.45}
+.rules>summary,.policy .revision,.safety .good{color:var(--accent)}
+.policy p,.safety p{font-size:14px;line-height:1.55;color:#d4d4de;overflow-wrap:anywhere}
+.safetyRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px}
+.safetyRows>div{background:#12131c;border:1px solid #ffffff15;padding:15px;border-radius:16px}
+.safetyRows b{display:block;font-size:17px;margin-top:8px}.safety .attention{color:#ffcb84}
+.threadLine{padding:14px 18px;margin:9px 10% 9px 0;background:#262531;border-radius:16px 16px 16px 3px;white-space:pre-wrap;overflow-wrap:anywhere}.threadLine.mine{margin:9px 0 9px 10%;background:#293721;border-radius:16px 16px 3px 16px}.threadLine small{display:block;color:#ceced8;margin-bottom:6px}
 </style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
@@ -533,7 +541,7 @@ dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 <main><nav></nav>
 <section aria-busy="true" id="page" aria-live="polite">Загружаем афишу…</section>
 </main>
-<footer class="bar"><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
+<footer class="bar"><button class="clear link" data-do="privacyCenter">Данные и правила</button><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
 <dialog><button class="circle close" aria-label="Закрыть" data-do="close">✕</button><div id="content"></div><div class="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="dock"></div>
