@@ -32,14 +32,17 @@ async function openProfile(action,d){
   if(record)throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
   const salt=crypto.getRandomValues(new Uint8Array(16))
   const id=1000+crypto.getRandomValues(new Uint32Array(1))[0]
-  record={email,id,name:d.name,salt,hash:await verifier(d.password,salt)}
+  if(!(d.adult&&d.privacy&&d.terms&&d.legalRevision===DEMO.legalRevision))throw Error('Подтвердите условия регистрации')
+  const accepted=['adult','terms','privacy'].map(kind=>({kind,revision:d.legalRevision,stamp:Date.now()}))
+  record={email,id,accepted,name:d.name,salt,hash:await verifier(d.password,salt)}
   await browserRecord('accounts','add',record)
  }else if(!record||record.hash!==await verifier(d.password,record.salt)){
   throw Error('Проверьте почту и пароль')
  }
  const saved=await browserRecord('profiles','get',record.id)
  const profile=saved?.data??freshLocal()
- if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id})
+ if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id,hidden:true})
+ profile.accepted??=record.accepted||[]
  profile.me=profile.account
  return profile
 }
@@ -63,6 +66,16 @@ async function simulate(action,d){
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
+  case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
+  case 'trust':case 'refuseHost':case 'revokeHost':
+   l.account.trusted=action==='trust'
+   if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
+   break
+  case 'reset':
+   if(d.purpose!=='verify'||demoCode?.id!==l.me.id||demoCode.expires<Date.now()||d.token!==demoCode.value)throw Error('Код неверный или устарел')
+   l.me.demoVerified=true
+   demoCode=null
+   break
   case 'demo':l.me=l.account;break
   case 'demoAdmin':l.me={...l.account,id:101,admin:1,name:'Администратор',until:0};break
   case 'logout':l.me=null;break
@@ -77,7 +90,9 @@ async function simulate(action,d){
   case 'queue':e.queued=true;break
   case 'unqueue':e.queued=false;break
   case 'company':
-   e.company=!e.company;e.group=e.company?[l.me.name]:[];e.companions=e.group.length;break
+   if(!e.joined||e.date<=Date.now()||e.status!=='approved')throw Error('Нужен билет на предстоящее событие')
+   e.company=d.slot;e.group=e.company?[l.me.name]:[];e.companions=e.group.length
+   e.meetCounts=[1,2,3].map(i=>Number(i===d.slot));break
   case 'report':l.reports.push({id:Date.now(),event:e.id,reason:d.reason});break
   case 'resolve':l.reports=l.reports.filter(r=>r.id!==d.id);break
   case 'refund':e.refund=1;l.refunds.push({id:String(e.id),amount:e.amount,remote:'Демо'});break
@@ -111,6 +126,7 @@ async function simulate(action,d){
    else if(d.clearBg)l.background=null
    delete d.background
    const {avatar,...rest}=d
+   if(l.me.hidden!==d.hidden)(l.accepted??=[]).unshift({kind:d.hidden?'hide':'publish',revision:d.legalRevision,stamp:Date.now()})
    Object.assign(l.me,rest)
    if(avatar!==undefined)l.me.photo=avatar
    break
@@ -131,12 +147,12 @@ async function simulate(action,d){
    }
    break
   case 'join':if(!e.joined&&e.remaining>0){e.buyer=l.me.id;e.remaining--;e.joined=true;e.ticket='DEMO-'+e.id}break
-  case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.companions=0;e.company=false}break
+  case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.meetCounts=[];e.companions=0;e.company=false}break
   case 'like':case 'unlike':e.liked=action==='like';break
   case 'approve':case 'reject':case 'cancel':
    e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
    e.reason=d.reason;break
-  case 'trust':l.account.trusted=!l.account.trusted;break
+
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
  }
  if(['join','demoBuy','queue'].includes(action))l.alerts.unshift({id:Date.now(),stamp:Date.now(),event:e.id,title:e.title,body:action==='queue'?'Вы в листе ожидания':'Билет получен'})
