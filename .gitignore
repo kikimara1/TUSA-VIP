@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.key
+*.pem
+instance/
+__pycache__/
+.venv/
+backups/
+*.tusabak

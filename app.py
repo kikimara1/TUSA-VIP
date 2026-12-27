@@ -14,7 +14,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHAT_ID = os.getenv("CHAT_ID")
 
 app = Flask(__name__)
-app.secret_key = 'supersecretkey2025'
+app.secret_key = os.environ.get("LEGACY_SESSION_KEY") or os.urandom(32)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tusa.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
@@ -29,13 +29,10 @@ db.init_app(app)
 
 with app.app_context():
     db.create_all()
-    if not User.query.filter_by(username='admin').first():
-        admin = User(username='admin', city='System', age=18, is_premium=True, is_admin=True)
-        admin.set_password('admin')
-        db.session.add(admin)
-        db.session.commit()
-        print("✅ Админ создан (логин: admin, пароль: admin)")
-
+    # Do not provision privileged accounts with a shared default password.
+    legacy_admin = User.query.filter_by(username='admin', is_admin=True).first()
+    if legacy_admin and legacy_admin.check_password('admin'):
+        raise RuntimeError('Смените пароль старого администратора перед запуском.')
     # Создание тестовых вечеринок, если их нет
     if Party.query.count() == 0:
         test_parties = [
@@ -162,7 +159,8 @@ def register_step1():
             flash('Имя пользователя уже занято', 'danger')
             return redirect(url_for('register_step1'))
         session['reg_username'] = username
-        session['reg_password'] = password
+        from werkzeug.security import generate_password_hash
+        session['reg_hash'] = generate_password_hash(password)
         session['reg_city'] = city
         session['reg_age'] = age
         return redirect(url_for('register_step2'))
@@ -191,7 +189,7 @@ def register_step2():
             interests=interests,
             is_premium=False
         )
-        user.set_password(session['reg_password'])
+        user.password_hash = session.pop('reg_hash')
         db.session.add(user)
         db.session.commit()
         for key in ['reg_username', 'reg_password', 'reg_city', 'reg_age']:
@@ -506,4 +504,4 @@ def utility_processor():
     return dict(get_user=get_user)
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=False)

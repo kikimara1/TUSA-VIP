@@ -61,7 +61,10 @@ function notify(text){
  $('#toast').hidden=false
  timer=setTimeout(()=>$('#toast').hidden=true,3600)
 }
+function clearDialogMap(){if(dialogMap){dialogMap.remove();dialogMap=null}}
+modal.addEventListener('close',()=>{if(!modal.open)clearDialogMap()})
 function show(html){
+ clearDialogMap()
  content.innerHTML=html
  $('.error').textContent=''
  if(!modal.open)modal.showModal()
@@ -131,10 +134,12 @@ function go(where){
  if(!offline&&!location.search&&(section==='venues')!==(where==='venues')){
   history.pushState(null,'',where==='venues'?'/venues':'/')
  }
- filterMode='all';section=where
+ const changed=section!==where
+ mapMode='all';filterMode='all';section=where
  category='';period=0;slide=0;chosen='';cost=offset=0
  $('#query').value='';if(!['map','venues','home'].includes(where))$('#city').value=''
  modal.close();render();window.scrollTo(0,0)
+ if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches)page.animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:190,easing:'ease-out'})
 }
 function eventPhoto(e){
  const index=['Настолки','Квартирники','Кино','Квизы'].indexOf(e.genre)
@@ -155,16 +160,75 @@ function card(e){
  const badge=!published(e)?(e.date<=Date.now()&&e.status==='approved'?'Завершено':statusText[e.status]):hosted(e)?'Вы организатор':e.queued&&!e.remaining?'Лист ожидания':e.waiting?'Ожидает оплаты':e.ticket?'Мой билет':e.joined?'Вы идёте':e.remaining?money(e):'Мест нет'
  return `<article class="card">
  <button class="open" data-do="detail" data-id="${e.id}">${artwork(e)}
- <span class="date">${date(e.date)}</span><strong>${esc(e.title)}</strong>
- <small>${esc(e.city)} · ${esc(e.place)}</small><span class="badge">${badge}</span>${e.demo?' <small style="display:inline"> · Демо</small>':''}</button>
+ ${e.reason?'<small class="why">'+esc(e.reason)+'</small>':''}<span class="date">${date(e.date)}</span><strong>${esc(e.title)}</strong>
+ <small>${esc(e.city)} · ${esc(e.place)}</small>${e.companions&&published(e)?'<small class="why">Ищут компанию · '+e.companions+'</small>':''}<span class="badge">${badge}</span>${e.demo?' <small style="display:inline"> · Демо</small>':''}</button>
  ${published(e)?`<button class="save circle" aria-label="В избранное" aria-pressed="${!!e.liked}" data-do="${e.liked?'unlike':'like'}" data-id="${e.id}">${icon('heart')}</button>`:''}</article>`
 }
 const grid=events=>events.length?'<div class="grid">'+events.map(card).join('')+'</div>':'<div class="empty"><h3>Здесь пока пусто</h3>'+btn('home','Смотреть всю афишу','primary')+'</div>'
+const profileTrigger=$('#account')
+const profileWrap=document.createElement('div')
+profileWrap.className='profileWrap'
+profileTrigger.before(profileWrap)
+profileWrap.append(profileTrigger)
+const pop=document.createElement('div')
+pop.id='userMenu'
+pop.hidden=true
+profileWrap.append(pop)
+profileTrigger.setAttribute('aria-controls',pop.id)
+function hideProfile(){
+ pop.hidden=true
+ profileTrigger.setAttribute('aria-expanded','false')
+}
+function showProfile(){
+ if(!me||modal.open)return
+ pop.hidden=false
+ profileTrigger.setAttribute('aria-expanded','true')
+}
+profileWrap.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse')showProfile()})
+profileWrap.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'&&!pop.contains(document.activeElement))hideProfile()})
+profileTrigger.addEventListener('click',ev=>{
+ if(!me)return
+ ev.stopPropagation()
+ if(ev.detail&&ev.pointerType==='mouse')return go('account')
+ if(pop.hidden)showProfile()
+ else hideProfile()
+})
+profileTrigger.addEventListener('keydown',ev=>{
+ if(ev.key==='ArrowDown'&&me){ev.preventDefault();showProfile();pop.querySelector('button').focus()}
+})
+profileWrap.addEventListener('focusout',ev=>{if(!profileWrap.contains(ev.relatedTarget))hideProfile()})
+document.addEventListener('pointerdown',ev=>{if(!profileWrap.contains(ev.target))hideProfile()})
+document.addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'&&!pop.hidden){hideProfile();profileTrigger.focus()}
+})
+pop.addEventListener('click',ev=>{if(ev.target.closest('button'))hideProfile()})
+function profileMenu(){
+ hideProfile()
+ pop.innerHTML=me?'<div class="menuName">'+avatar(me)+'<div><b>'+esc(me.name)+'</b><small>'+mailLabel()+'</small></div></div>'+
+ btn('account',icon('user')+'Мой профиль')+btn('plans',icon('ticket')+'Мои билеты')+
+ btn('likes',icon('heart')+'Избранное')+((offline?!me.demoVerified&&!me.admin:!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
+ btn('logout','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg>Выйти из профиля'):''
+}
+function mailLabel(){
+ if(offline)return me.demoVerified?'Демо · код проверен':'Локальный аккаунт'
+ return me.verified?'✓ Почта подтверждена':'Почта не подтверждена'
+}
+
+function ticketShortcut(events){
+ const next=events.filter(e=>e.ticket&&!e.used&&e.refund!==1&&published(e)).sort((a,b)=>a.date-b.date)[0]
+ if(!next)return ''
+ return '<div class="nextPass"><div><small>Ближайший билет · '+date(next.date,true)+'</small><b>'+esc(next.title)+'</b></div>'+btn('expandPass',icon('ticket')+' Открыть QR-код','primary',next.id)+'</div>'
+}
 function render(){
+ if(mapInstance){mapInstance.off('moveend');mapInstance.remove();mapInstance=null}
+ profileMenu()
  page.setAttribute('aria-busy','false')
  $('#account').setAttribute('aria-label',me?'Профиль · '+me.name:'Войти')
  $('#account').innerHTML=me?avatar(me)+'<span>'+esc(me.name)+'</span>':icon('user')+' Войти'
  $('#dock').innerHTML=[['home','spark','Афиша'],['map','pin','Карта'],['likes','heart','Избранное'],['plans','ticket','Билеты'],['account','user','Профиль']].map(([key,i,t])=>btn(key,icon(i)+t,section===key?'selected':'')).join('')
+ $('#dock .selected')?.setAttribute('aria-current','page')
+ const count=state.events.filter(e=>e.ticket&&published(e)&&!passStatus(e)).length
+ if(count)$('#dock [data-do=plans]').insertAdjacentHTML('beforeend','<small class="dockCount">'+count+'</small>')
  const links=[['home','Афиша'],['venues','Площадки'],['map',icon('pin')+'Карта'],['likes',icon('heart')+'Избранное'],['plans',icon('ticket')+'Мои билеты']]
  links.push(['chats','Чаты'])
  if(me?.admin)links.push(['admin','Админка'])
@@ -189,7 +253,11 @@ function render(){
  if(chosen)events=events.filter(e=>dayKey(e.date)===chosen)
  if(section==='map')return displayMap(events)
  if(filterMode==='tonight')events=events.filter(e=>e.date<day(1)&&new Date(e.date).getHours()>=18)
- if(filterMode==='mine')events=events.filter(e=>state.following?.includes(e.owner)||me?.interests?.toLowerCase().includes(e.genre.toLowerCase())||state.events.some(v=>(v.liked||v.joined)&&v.genre===e.genre))
+ let advice=''
+ if(filterMode==='mine'){
+  events=personalized()?suggestions(events):events.filter(e=>!e.joined&&!hosted(e)&&e.remaining>0)
+  advice=!personalized()?'Подбор по интересам выключен. Показаны доступные встречи.':events[0]?.reason?'Сначала самые близкие совпадения. Учитываем интересы, избранное и подписки.':'Пока нет совпадений. Добавляйте события в избранное, чтобы настроить подборку. А пока — ближайшие встречи со свободными местами.'
+ }
  if(filterMode==='near')events=events.filter(e=>nearbyIds.has(e.id))
  if(filterMode==='free')events=events.filter(e=>!e.price&&e.remaining>0)
  if(filterMode==='last')events=events.filter(e=>e.remaining>0&&e.remaining<=Math.max(3,Math.ceil(e.cap/10)))
@@ -210,7 +278,8 @@ function render(){
  '<select id="cost" aria-label="Цена">'+['Любая цена','Бесплатно','До 500 ₽','Дороже 500 ₽'].map((v,i)=>'<option '+(cost===i?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
  '<select id="period" aria-label="Дата">'+['Все даты','Сегодня','Завтра','Выходные'].map((v,i)=>'<option '+(period===i?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
  (chosen?btn('resetDay',shortDate(chosen+'T12:00')+' ×','primary'):'')+(section==='home'?btn('random','✦ Удиви меня','primary'):'')+btn('home','Сбросить','clear')+'</div>'+
- hero+(focus?'<div class="feed">'+timeline(events)+'</div>':grid(events))
+ (section==='plans'||section==='home'&&filterMode==='all'&&!q&&!chosen&&!period&&!category&&!cost?ticketShortcut(events):'')+
+ (advice?'<p class="localHint">'+advice+'</p>':'')+hero+(filterMode==='mine'?grid(events):focus?'<div class="feed">'+timeline(events)+'</div>':grid(events))
  if(section==='home'&&!chosen&&!q&&!category&&!period&&!cost&&!city&&filterMode==='all'&&state.recaps?.length)page.insertAdjacentHTML('beforeend','<h3 class="stamp">Фото и отзывы</h3><div class="grid">'+state.recaps.map(p=>postCard({...p,name:p.title+' · '+p.name})).join('')+'</div>')
  if(section==='home'&&!city&&!q&&!category&&!chosen&&!period&&!cost&&filterMode==='all'&&state.stories?.some(s=>s.approved))page.insertAdjacentHTML('beforeend','<h3 class="stamp">Как это было</h3><div class="grid">'+state.stories.filter(s=>s.approved).map(s=>btn('stories',artwork({...s,genre:'История'})+'<strong>'+esc(s.title)+'</strong>','open',s.id)).join('')+'</div>')
  if(section==='home')page.querySelector('[data-do=random]').onclick=ev=>{
@@ -227,17 +296,86 @@ function render(){
   $('.days .on')?.scrollIntoView({block:'nearest',inline:'center'})
  }
 }
+function passStatus(e){
+ if(e.used)return 'Вход отмечен'
+ if(e.refund===1)return 'Возврат на проверке'
+ if(!e.ticket||e.status!=='approved'||e.date+86400000<=Date.now())return 'Билет недействителен'
+ return ''
+}
+function passFare(e){
+ const price=e.demoAmount??e.amount
+ return (offline||e.demo?'Демо · ':'')+(price?(e.tier||'Standard')+' · '+price+' ₽':'Бесплатно')
+}
 function admission(e,expanded=false){
- const amount=e.demoAmount||e.amount
- const fare=amount?esc(e.tier)+' · '+amount+' ₽':'Бесплатно'
- let label=''
- if(e.used)label='Вход отмечен'
- else if(e.refund===1)label='Возврат на проверке'
- else if(e.status!=='approved'||e.date+86400000<=Date.now())label='Билет недействителен'
- return '<section class="ticket"><div class="stub"><div class="bar"><b>TUSA VIP</b><small>'+
-  (offline||e.demo?'Демо · ':'')+'1 гость · '+fare+'</small></div><h3>'+esc(e.title)+'</h3>'+
-  date(e.date,true)+'<br>'+esc(e.city)+' · '+esc(e.place)+'</div>'+
-  (label?'<h3>'+label+'</h3>':qr(e.ticket)+'<code>'+esc(e.ticket)+'</code><p>Покажите на входе</p>'+(expanded?'':btn('expandPass','Развернуть QR-код','wide',e.id)))+'</section>'
+ const label=passStatus(e)
+ const cover=e.poster?'<img class="posterFile" alt="" src="'+(offline?esc(e.poster):'/poster/'+e.id)+'">':eventPhoto(e)
+ return '<section class="ticket"><div class="passCover">'+cover+'<div><b>TUSA <i>VIP</i></b><small>'+esc(passFare(e))+'</small><h3>'+esc(e.title)+'</h3></div></div>'+
+ '<div class="stub"><b>'+date(e.date,true)+'</b><br>'+esc(e.city)+' · '+esc(e.place)+'</div>'+
+ (label?'<h3>'+label+'</h3>':qr(e.ticket)+'<code>'+esc(e.ticket)+'</code><p>Покажите на входе · 1 гость</p>'+
+ (expanded?'':btn('expandPass','Развернуть QR-код','wide',e.id)))+'</section>'
+}
+function saveTicket(e){
+ if(!e||passStatus(e))return notify('Обновите билет')
+ const c=document.createElement('canvas')
+ c.width=960;c.height=1500
+ const ctx=c.getContext('2d')
+ function block(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+ function line(text,y,size,color='#161520'){
+  ctx.fillStyle=color;ctx.font='bold '+size+'px Arial';ctx.textAlign='center'
+  ctx.fillText(text,480,y,856)
+ }
+ block('#101018',0,0,960,1500)
+ block('#c0ff52',32,32,896,363)
+ line('TUSA VIP     /     '+passFare(e),110,32)
+ line(e.title,204,62)
+ line(date(e.date,true),282,42)
+ line(e.city+' · '+e.place,347,32)
+ block('#fafaf7',32,395,896,1073)
+ const q=qrcode(0,'M')
+ q.addData(e.ticket);q.make()
+ const n=q.getModuleCount(),size=Math.floor(830/(n+8)),left=Math.floor((960-n*size)/2)
+ block('#fff',65,434,830,830)
+ for(let row=0;row<n;row++)for(let col=0;col<n;col++)
+  if(q.isDark(row,col))block('#000',left+col*size,369+left+row*size,size,size)
+ line(e.ticket,1335,34)
+ line('1 гость  ·  Покажите на входе  ·  Не пересылайте билет',1412,27)
+ const link=document.createElement('a')
+ link.href=c.toDataURL('image/png');link.download='TUSA-ticket-'+e.id+'.png';link.click()
+}
+function meeting(e){
+ const current=Number(e.company||0)
+ let text='<div class="box meetupBox"><h3>Идём вместе</h3>'
+ if(!e.joined)return text+'<p>Ищут компанию у входа · '+(e.companions||0)+'. Получите билет и выберите время встречи.</p></div>'
+ const when=i=>new Date(e.date-i*900000).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})
+ text+='<p>Встречаемся у входа. Выберите, за сколько минут до начала прийти. Ваше имя увидит только ваша группа.</p><div class="meetOptions">'
+ for(const slot of [3,2,1]){
+  const n=e.meetCounts?.[slot-1]??Number(current===slot)
+  text+=btn('meetSlot','<b>'+when(slot)+'</b><small>−'+15*slot+' мин</small><small>Идут · '+n+'</small>',slot===current?'chosenSlot':'',slot).replace('data-do=', 'data-event="'+e.id+'" aria-pressed="'+(current===slot)+'" data-do=')
+ }
+ text+='</div>'
+ if(current)text+='<p><b>Ваша встреча · '+date(e.date-current*900000,true)+'</b><br>'+esc(e.group?.join(' · '))+'</p>'+btn('meetLeave','Покинуть группу','wide',e.id)
+ return text+'</div>'
+}
+function suggestions(events){
+ const words=str=>String(str||'').toLowerCase().replaceAll('ё','е').split(/[^а-яa-z0-9]+/).filter(t=>t.length>=3)
+ const interests=words([me?.interests,state.prefs?.styles].join(' '))
+ const liked=new Set(state.events.filter(e=>e.liked||e.joined).map(e=>e.genre))
+ const themes=[
+  ['Вечеринки','Фестивали','Хаус','Техно','На крыше'],
+  ['Квартирники','Концерты','Фестивали'],
+  ['Настолки','Квизы','Знакомства']
+ ]
+ const pool=events.filter(e=>!e.joined&&!hosted(e)&&e.remaining>0)
+ const ranked=pool.map(e=>{
+  const tokens=words([e.genre,e.title,e.description].join(' '))
+  const hits=interests.filter(w=>tokens.includes(w))
+  const following=state.following?.includes(e.owner)
+  const similar=liked.has(e.genre)
+  const related=themes.some(group=>group.includes(e.genre)&&group.some(g=>liked.has(g)))
+  const reason=following?'Вы подписаны на организатора':hits.length?'Ваш интерес · '+hits[0]:similar?'Знакомый формат · '+e.genre:related?'Похоже на ваш выбор':''
+  return {...e,reason,score:(following?5:0)+(similar?2:related?1:0)+Math.min(4,hits.length*2)}
+ }).filter(e=>e.score).sort((a,b)=>b.score-a.score||a.date-b.date)
+ return ranked.length?ranked:pool.sort((a,b)=>a.date-b.date)
 }
 function details(e){
  if(!e)return notify('Событие больше недоступно')
@@ -284,21 +422,65 @@ function details(e){
 }
 const input=(title,name,value='',limit=60,type='text',extra='required')=>`<label>${title}<input type="${type}" name="${name}" maxlength="${limit}" value="${esc(value)}" ${extra}></label>`
 const submit=label=>'<button class="primary" type="submit">'+label+'</button>'
+const acceptanceNames={adult:'Возраст 18+',terms:'Условия использования',privacy:'Ознакомление с политикой',publish:'Публикация данных профиля',hide:'Скрытие данных профиля',sale:'Условия покупки'}
+function policies(){
+ const localNote=offline?'В скачанном HTML аккаунт и демонстрационные данные остаются в браузере без шифрования SQLCipher. Не вводите реальные персональные данные. Очистка данных сайта удалит локальные профили.':'Сервер хранит данные в зашифрованной базе SQLCipher. Доступ получают авторизованные пользователи в пределах своих ролей. Оператор сервера имеет техническую возможность читать данные. Сквозного шифрования чатов нет.'
+ const items=[
+ ['Условия использования','TUSA — афиша для совершеннолетних. Для участия выберите мероприятие и ознакомьтесь с его правилами. Не передавайте доступ и QR-коды посторонним. Запрещены мошенничество, травля, незаконный контент, публикация чужих персональных данных без основания и продажа запрещённых товаров.'],
+ ['Политика обработки данных','Для входа используются электронная почта, хеш пароля и сведения о сеансах. Для проведения встреч — имя, данные билета, заказы, заявки и сообщения. Гости одной группы видят имена друг друга. Организатор и назначенные помощники видят список гостей. Администраторы проверяют публикации и жалобы. '+localNote+' Исправить профиль можно в кабинете. На сервере удаление доступно в разделе «Безопасность» после завершения активных обязательств. История расчётов и записи о принятии условий сохраняются.'],
+ ['Видимость профиля','Имя или псевдоним организатора видны в карточке. В оформлении профиля можно отдельно разрешить показ ника, описания и проверенного фото в открытой афише. Отозвать разрешение можно там же. Не размещайте контакты и частные адреса в открытых полях.'],
+ ['Хранение и внешние сервисы','Сервер использует cookie сеанса сроком до 14 дней с момента входа. На устройстве могут храниться черновики и настройки. Проверка местоположения доступна по запросу и выполняется на устройстве. После включения уличной карты OpenStreetMap получает IP и область просмотра. При подключении почты, Telegram или ЮKassa соответствующий поставщик участвует в отправке писем, входе или оплате.'],
+ ['Как работают рекомендации','В разделе «Для меня» учитываются интересы и музыкальные стили, совпадения с избранным и билетами, а также подписки на организаторов. При равном рейтинге первыми идут ближайшие встречи. Для общей подборки выберите «Всё». В верхней витрине приоритет может иметь продвижение PRO.'],
+ ['Билеты и возвраты','Проверьте организатора, дату, место, тариф, итоговую сумму и ограничения до покупки. Демо не списывает деньги. По платному билету используйте «Запросить возврат» в карточке. До решения QR временно блокируется. При отмене события оплаченные заказы направляются на проверку. Порядок и сумма возврата зависят от вида услуги и применимого законодательства. Обязательные права потребителя сохраняются.'],
+ ['Подписка и выплаты','VIP и PRO дают доступ на 30 дней без автопродления. PRO включает продвижение. Подписка не гарантирует одобрения события и продажи билетов. Ставка комиссии показана в разделе подписки. Выплаты по заявкам обрабатываются вручную после проверки.'],
+ ['Организация и безопасность','Организатор отвечает за достоверность описания, право использования помещения и материалов, безопасность, вместимость, возрастные ограничения и соблюдение местных правил. Нельзя размещать чужие фотографии без законного основания. Сообщите о нарушении через «Пожаловаться». При непосредственной опасности звоните 112.']
+ ]
+ return '<div class="policy"><p class="revision">Проекты документов · редакция '+esc(state.legalRevision)+'</p><p>'+esc(state.operator||'Тестовая версия. Реквизиты оператора и контакты ещё не указаны. Для коммерческих продаж документы не утверждены.')+'</p>'+
+ items.map(([name,body])=>'<details><summary>'+name+'</summary><p>'+body+'</p></details>').join('')+'</div>'
+}
+function preferenceKey(){return 'tusa-personal-'+(offline?'local':'server')+'-'+(me?.id||'guest')}
+function personalized(){
+ try{return localStorage.getItem(preferenceKey())!=='off'}catch{return false}
+}
+let streetTiles=false
+function privacyCenter(){
+ const history=state.accepted||[]
+ show('<h2>Данные и правила</h2><p class="localHint">Настройки этого браузера</p>'+
+ btn('personalize','Подбор по интересам · '+(personalized()?'включён':'выключен'),'wide')+
+ '<p class="localHint">Уличная карта передаёт IP и область просмотра в OpenStreetMap. Выбор действует до выхода или перезагрузки.</p>'+
+ btn('streetToggle','Уличная карта · '+(streetTiles?'включена':'выключена'),'wide')+
+ (me?btn('clearDrafts','Удалить мои черновики на устройстве','wide'):'')+
+ (history.length?'<h3>Мои подтверждения</h3>'+history.map(row=>'<p class="localHint">'+esc(acceptanceNames[row.kind]||row.kind)+' · '+esc(row.revision)+' · '+date(row.stamp,true)+'</p>').join(''):'')+policies())
+}
+function safetyBox(){
+ const s=state.safety
+ if(!s)return ''
+ const labels={approve:'Публикация',reject:'Отклонение',cancel:'Отмена',block:'Блокировка',unblock:'Разблокировка',trust:'Статус организатора',photoOk:'Одобрение фото',photoRemove:'Снятие фото',resolve:'Закрытие жалобы',publishPost:'Публикация отзыва',removePost:'Снятие отзыва',publishStory:'Публикация истории',removeStory:'Снятие истории',adminFactor:'Настройка 2FA',setupFactor:'Начало настройки 2FA',enableFactor:'Подключение 2FA',disableFactor:'Отключение 2FA',erase:'Удаление аккаунта',password:'Смена пароля',processing:'Проверка выплаты',sent:'Выплата отмечена',rejected:'Отказ в выплате',refundSend:'Запрос возврата',refundDeny:'Отказ в возврате',refundCheck:'Проверка возврата'}
+ const latest=s.lastBackup?date(s.lastBackup,true):'Копий пока нет'
+ const entries=[['База данных','SQLCipher '+s.cipher,true],['HTTPS',s.https?'Настроен адрес':'Локальный режим',s.https],['Вход администраторов',s.mandatory?'Обязательный 2FA':'2FA по выбору',s.mandatory],['Автокопия',s.backupError?'Ошибка проверки':latest,!s.backupError&&s.lastBackup>Date.now()-26*3600000],['Ошибки входа за сутки',s.failures,true],['Заблокировано',s.blocked,true]]
+ return '<section class="box safety"><h3>Центр безопасности</h3><div class="safetyRows">'+entries.map(([label,value,ok])=>'<div><small>'+label+'</small><b class="'+(ok?'good':'attention')+'">'+esc(value)+'</b></div>').join('')+'</div><details><summary>Журнал действий</summary>'+s.audit.map(r=>'<p>'+esc(labels[r.action]||r.action)+' · №'+r.actor+(r.subject?' → №'+r.subject:'')+'<br><small>'+date(r.stamp,true)+'</small></p>').join('')+'</details></section>'
+}
+
 function auth(signup=false){
- if(offline)return show('<h2>Демонстрационный вход</h2><p>Попробуйте функции сайта в учебном аккаунте. Пароль и личные данные не нужны.</p>'+btn('demo','Войти как участник','primary wide')+btn('demoAdmin','Войти как администратор','wide'))
- show(`<h2>${signup?'Регистрация':'Вход в TUSA'}</h2><form data-form="${signup?'register':'login'}">
+ show(`<h2>${signup?'Регистрация':'Вход в TUSA'}</h2>
+ ${offline?'<p class="localHint">Аккаунт сохранится только в этом браузере. Для проверки придумайте отдельный пароль.</p>':''}
+ <form data-form="${signup?'register':'login'}">
  ${signup?input('Имя или псевдоним','name','',36):''}
  ${input('Электронная почта','email','',254,'email','required autocomplete="email"')}
  ${input('Пароль · от 10 символов','password','',128,'password','required minlength="10" autocomplete="'+(signup?'new':'current')+'-password"')}
  <button type="button" class="clear link" data-do="reveal">Показать пароль</button>
- ${signup?'<label><input type="checkbox"  name="adult" required> Мне исполнилось 18 лет</label>':''}
- ${submit(signup?'Зарегистрироваться':'Войти')}</form>`+btn(signup?'login':'register',signup?'Уже есть аккаунт':'Создать аккаунт','wide')+(!signup?btn('forgot','Забыли пароль?','wide'):'')+(state.telegram?btn('telegram','Войти через Telegram','wide'):''))
+ ${signup?input('Повторите пароль','confirmation','',128,'password','required autocomplete="new-password"'):''}
+ ${signup?'<details class="rules"><summary>Условия и обработка данных</summary>'+policies()+'</details><label><input type="checkbox" name="terms" required> Принимаю условия использования</label><label><input type="checkbox" name="privacy" required> Ознакомился с политикой обработки данных</label><label><input type="checkbox" name="adult" required> Мне исполнилось 18 лет</label>':''}
+ ${submit(signup?'Зарегистрироваться':'Войти')}</form>`+btn(signup?'login':'register',signup?'Уже есть аккаунт':'Создать аккаунт','wide')+(!signup&&!offline&&state.mail?btn('forgot','Забыли пароль?','wide'):'')+(state.telegram?btn('telegram','Войти через Telegram','wide'):''))
 }
 function plan(){plans()}
-function calendarFile(e){
+function calendarFile(e,minutes){
+ if(!e||!published(e))return error(Error('Событие уже недоступно'))
+ if(minutes&&e.date-minutes*60000<=Date.now())return error(Error('Время напоминания уже прошло. Выберите другой вариант.'))
+ const alarm=minutes?['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT'+minutes+'M','DESCRIPTION:TUSA VIP','END:VALARM']:[]
  const stamp=t=>new Date(t).toISOString().replaceAll('-','').replaceAll(':','').split('.')[0]+'Z'
  const clean=v=>v.replaceAll('\\','\\\\').replace(/[;,]/g,c=>'\\'+c).replace(/[\r\n]/g,' ')
- const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TUSA VIP//Pulse//RU','BEGIN:VEVENT','UID:pulse-'+e.id+'@'+(location.hostname||'demo.local'),'DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(e.date),'SUMMARY:'+clean(e.title),'LOCATION:'+clean(e.city+' · '+e.place),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
+ const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TUSA VIP//Pulse//RU','BEGIN:VEVENT','UID:pulse-'+e.id+'@'+(location.hostname||'demo.local'),'DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(e.date),'SUMMARY:'+clean(e.title),'LOCATION:'+clean(e.city+' · '+e.place),...alarm,'END:VEVENT','END:VCALENDAR',''].join('\r\n')
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob([text],{type:'text/calendar;charset=utf-8'}))
  link.download='TUSA-'+e.id+'.ics'
@@ -463,10 +645,10 @@ async function financePage(){
 }
 
 function profile(){
- page.innerHTML=`<section class="profile shade" data-frame="${esc(state.prefs?.frame)}">${state.background?'<img class="posterFile" src="'+(offline?esc(state.background):'/background')+'" alt="">':photo(me.cover)}${avatar(me)}
- <h2>${esc(me.name)}</h2>${state.myHandle?'<b>@'+esc(state.myHandle)+'</b>':''}<div class="break">${esc(me.city)} · ${esc(me.email)} · Профиль №${me.id}</div><p>${esc(me.bio)}</p>
+ page.innerHTML=`<div class="profileTop"><h2>Мой профиль</h2>${btn('logout','Выйти из аккаунта')}</div><section class="profile shade" data-frame="${esc(state.prefs?.frame)}">${state.background?'<img class="posterFile" src="'+(offline?esc(state.background):'/background')+'" alt="">':photo(me.cover)}${avatar(me)}
+ <h2>${esc(me.name)}</h2>${state.myHandle?'<b>@'+esc(state.myHandle)+'</b>':''}<div class="break">${esc(me.city)} · ${esc(me.email)} · Профиль №${me.id}</div><p class="${me.verified?'verified':''}">${mailLabel()}</p><p>${esc(me.bio)}</p>
  <p>${esc(state.prefs?.styles)}</p><p>${esc(me.interests)} ${me.music?'<a target="_blank" rel="noopener" href="'+esc(me.music)+'">♫ Моя музыка</a>':''}</p>
- <div class="actions">${!offline&&!me.verified?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit','Оформить профиль')}${btn('finance',icon('ticket')+' Финансы')}${offline?'':btn('security','Безопасность')}${btn('logout','Выйти')}</div></section>
+ <div class="actions">${(offline?!me.demoVerified&&!me.admin:!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit','Оформить профиль')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Финансы')}${offline?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
  <div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
  <div class="box bar"><div><h3>${pro()?'PRO до '+date(me.pro,true)+' · ':''}Подписка организатора</h3>${active()?'Активна до '+date(me.until,true):'Создавайте свои события за '+price()+' на 30 дней'}</div>
  ${btn('plan',active()?'Продлить':'О подписке','primary')}</div>
@@ -490,7 +672,7 @@ function edit(){
  <label>О себе<textarea name="bio" maxlength="300">${esc(me.bio)}</textarea></label>
  ${input('Любимые форматы через запятую','interests',me.interests||'',160,'text','')}
  ${input('Ссылка на музыку','music',me.music||'',250,'url','pattern="https://.*"')}
- <label><input type="checkbox" name="hidden" ${me.hidden?'checked':''}> Скрыть ник, описание и фото в афише</label>
+ <label><input type="checkbox" name="publish" ${!me.hidden?'checked':''}> Разрешаю показывать ник, описание и проверенное фото в открытой афише</label>
  <small>Имя организатора видно всегда. Новое фото появится в афише после проверки.</small>
  ${input('Цвет рамки аватара','color',me.color,7,'color')}
  <label>Свой фон · JPG, PNG или WebP до 3 МБ<input type="file" name="wall" accept="image/jpeg,image/png,image/webp"></label>
@@ -571,13 +753,18 @@ function create(e,template){
 }
 function admin(){
  const queue=state.events.filter(e=>(e.status==='pending'||e.revision)&&e.date>Date.now())
- page.innerHTML=`<h2>Управление сайтом</h2>${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
+ page.innerHTML=`<h2>Управление сайтом</h2>${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
  ${queue.length?grid(queue):'<p>Все заявки рассмотрены.</p>'}
- <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)} · ${esc(u.email)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.admin?'':btn('trust',u.trusted?'Снять галочку':'Подтвердить организатора','',u.id)}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
+ <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.admin?'':btn('trust',u.trusted?'Снять галочку':'Подтвердить организатора','',u.id)}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
  <details class="box"><summary>Последние платежи</summary>${state.sales.map(o=>'<p>#'+o.user+' · '+o.amount+' ₽ · '+payments[o.status]+' · '+date(o.created,true)+'</p>').join('')||'<p>Платежей пока нет</p>'}</details>
  <h3>Опубликованные вечеринки</h3>`+grid(visible())
 }
 async function save(action,data={}){
+ if(action==='pay'&&!offline&&!state.test){
+  if(!confirm('Подтверждаю условия покупки и возврата, редакция '+state.legalRevision+'. Перейти к оплате?'))return
+  data.saleRevision=state.legalRevision
+ }
+ if(!offline&&state.mail&&me&&!me.verified&&['create','resubmit','pay','payoutRequest'].includes(action))return mailbox('verify')
  if(busy)return
  busy=true
  const submitter=content.querySelector('[type=submit]')
@@ -611,6 +798,13 @@ async function save(action,data={}){
   if(['second','login','register','demo','demoAdmin'].includes(action)){
    const next=resume;resume=null
    if(!offline&&new URLSearchParams(location.search).has('payment'))return setTimeout(paymentReturn,0)
+   if(action==='register'&&(offline||state.mail)){
+    resume=next
+    if(offline)return mailbox('verify')
+    show('<h2>Аккаунт создан</h2><p>Отправляем код подтверждения…</p>')
+    try{await sendmail({purpose:'verify'})}catch(e){if(modal.open){mailbox('verify');error(e)}}
+    return
+   }
    if(next)return next()
   }
   if(action==='verify'){
@@ -621,9 +815,27 @@ async function save(action,data={}){
     (result.status==='pending'?'<p>Подтверждение ещё не поступило. Не оплачивайте повторно.</p>':'')+
     (e?btn('detail',e.ticket?'Открыть билет':'К событию','primary wide',e.id):btn('plan','К подписке','primary wide')))
   }
-  if(action==='logout')go('home')
-  if(['company','follow','refund','rate'].includes(action))return details(eventBy(data.id))
-  if(action==='reset')notify('Данные обновлены')
+  if(action==='logout'){
+   streetTiles=false
+   demoCode=null
+   resume=null
+   go('home')
+   auth()
+   notify('Вы вышли из аккаунта')
+  }
+  if(action==='register')notify('Аккаунт создан. Вы вошли в профиль.')
+  if(action==='login')notify('С возвращением!')
+  if(action==='company'){
+   details(eventBy(data.id))
+   content.querySelector('.meetupBox')?.scrollIntoView({block:'center'})
+   return
+  }
+  if(['follow','refund','rate'].includes(action))return details(eventBy(data.id))
+  if(action==='reset'){
+   notify(data.purpose==='verify'?(offline?'Демокод принят':'Почта подтверждена'):'Пароль изменён')
+   const next=resume;resume=null
+   if(next)return next()
+  }
   if(action==='story')notify('История отправлена на проверку')
   if(action==='queue'||action==='unqueue')notify(action==='queue'?'Вы в листе ожидания':'Ожидание отключено')
   if(action==='report')notify('Жалоба отправлена')
@@ -658,10 +870,39 @@ document.addEventListener('click',async ev=>{
  if(['home','venues','map','likes','plans','account','admin','finance'].includes(action))return go(action)
  if(!me&&['like','join','apply','queue','resumeEvent'].includes(action))return requireLogin(()=>details(eventBy(id)))
  switch(action){
+  case 'privacyCenter':return privacyCenter()
+  case 'personalize':
+   try{localStorage.setItem(preferenceKey(),personalized()?'off':'on')}catch{return notify('Настройки браузера недоступны')}
+   render();return privacyCenter()
+  case 'streetToggle':
+   streetTiles=!streetTiles
+   if(section==='map')render()
+   return privacyCenter()
+  case 'streetMap':
+   if(!streetTiles&&!confirm('Загрузить улицы OpenStreetMap? Сервис получит IP и область просмотра. Выбор действует в текущей вкладке.'))return
+   streetTiles=true;return render()
+  case 'clearDrafts':{
+   if(!me)return notify('Войдите в аккаунт')
+   const prefix='tusa18-draft-'+(offline?'demo'+local.account.id:'site')+'-'+me.id+'-'
+   try{for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key)}
+   catch{return notify('Нет доступа к хранилищу')}
+   return notify('Черновики удалены')
+  }
+  case 'saveTicket':return saveTicket(eventBy(id))
+  case 'meetSlot':return save('company',{id:Number(b.dataset.event),slot:id})
+  case 'meetLeave':return save('company',{id,slot:0})
+  case 'mapMode':mapMode=b.dataset.id;return render()
+  case 'fit':return mapInstance?.fitAll()
+  case 'locate':{
+   const point=eventBy(id)
+   mapInstance.setView([point.lat,point.lng],16,{animate:false})
+   $('#geo').scrollIntoView({block:'nearest'})
+   return
+  }
   case 'expandPass':{
    const ticket=eventBy(id)
    if(!ticket?.ticket)return notify('Обновите список билетов')
-   return show('<div class="expandedPass">'+admission(ticket,true)+'</div>'+btn('detail','К событию','wide',id))
+   return show('<div class="expandedPass">'+admission(ticket,true)+'</div>'+(passStatus(ticket)?'':btn('saveTicket','Сохранить билет · PNG','wide primary',id)+'<small>Не пересылайте QR-код. При передаче билета скачайте новый.</small>')+btn('detail','К событию','wide',id))
   }
   case 'venue':return venueDetails(eventBy(id))
   case 'leave':if(confirm('Отменить запись и освободить место?'))return save('leave',{id});return
@@ -723,7 +964,11 @@ document.addEventListener('click',async ev=>{
    return
   }
   case 'clearReply':delete $('#chatForm').dataset.reply;$('#replyPreview').hidden=true;return
-  case 'ics':return calendarFile(eventBy(id))
+  case 'ics':{
+   const e=eventBy(id)
+   return show('<h2>Добавить в календарь</h2><p>'+esc(e.title)+' · '+date(e.date,true)+'</p><label>Когда напомнить<select id="alarmTime">'+[[0,'Без напоминания'],[15,'За 15 минут'],[30,'За 30 минут'],[60,'За час'],[120,'За 2 часа'],[1440,'За сутки']].map(([n,t])=>'<option value="'+n+'" '+(n===60?'selected':'')+'>'+t+'</option>').join('')+'</select></label><p class="localHint">Откройте скачанный файл в календаре телефона. Уведомления зависят от его настроек. При переносе события обновите запись вручную.</p>'+btn('downloadCalendar','Скачать .ics','primary wide',id)+btn('detail','Назад к событию','wide',id))
+  }
+  case 'downloadCalendar':return calendarFile(eventBy(id),Number($('#alarmTime').value))
   case 'take':case 'refuse':case 'unhelper':{
    const [event,target]=b.dataset.id.split('-').map(Number)
    return save(action,{id:event,target})
@@ -735,6 +980,8 @@ document.addEventListener('click',async ev=>{
    const story=state.stories.find(s=>s.id===id)
    return show(artwork({...story,genre:'Как это было'})+'<h2>'+esc(story.title)+'</h2><p>'+esc(story.body)+'</p>')
   }
+  case 'inboxTab':return renderInbox(b.dataset.id)
+  case 'readAll':case 'reminderMode':return inboxAction(action,id)
   case 'alerts':return inbox()
   case 'queue':if(!me)return auth();return save('queue',{id})
   case 'chats':return me?chatList():auth()
@@ -791,13 +1038,15 @@ document.addEventListener('click',async ev=>{
   case 'reveal':{
    const pass=content.querySelector('[name=password]')
    pass.type=pass.type==='password'?'text':'password'
+   const confirmation=content.querySelector('[name=confirmation]')
+   if(confirmation)confirmation.type=pass.type
    b.textContent=pass.type==='password'?'Показать пароль':'Скрыть пароль'
    return
   }
   case 'resumePlan':return requireLogin(plans)
   case 'login':return auth()
   case 'register':return auth(true)
-  case 'create':return create()
+  case 'create':return !offline&&state.mail&&me&&!me.verified?mailbox('verify'):create()
   case 'revise':return create(eventBy(id))
   case 'guests':return guests(id)
   case 'plan':return plan()
@@ -860,8 +1109,13 @@ document.addEventListener('submit',async ev=>{
   if(data.email)data.email=data.email.trim().toLowerCase()
   if(data.password&&!data.password.trim())throw Error('Пароль не может состоять только из пробелов')
   if(action==='register'){
+   if(data.password!==data.confirmation)throw Error('Пароли не совпадают')
+   delete data.confirmation
    data.name=data.name.trim()
    if(!data.name)throw Error('Укажите имя или псевдоним')
+   data.terms=!!data.terms
+   data.privacy=!!data.privacy
+   data.legalRevision=state.legalRevision
    data.adult=!!data.adult
   }
   if(action==='reject')data.id=Number(data.id)
@@ -900,7 +1154,10 @@ document.addEventListener('submit',async ev=>{
   if(action==='profile'){
    if(data.wall?.size)data.background=await readPicture(data.wall)
    delete data.wall
-   data.hidden=!!data.hidden;data.cover=Number(data.cover)
+   data.hidden=!data.publish
+   data.legalRevision=state.legalRevision
+   delete data.publish
+   data.cover=Number(data.cover)
    const file=data.upload
    delete data.upload
    if(data.remove)data.avatar=''
@@ -926,7 +1183,7 @@ function filter(){
 }
 $('#query').oninput=filter
 $('#city').onchange=()=>{if(section==='venues')category='';filter()}
-let mapInstance, camera, filterMode='all'
+let mapInstance, dialogMap, mapMode='all', camera, filterMode='all'
 const pro=()=>me?.pro>Date.now()
 function schematic(map,points){
  const cities=[
@@ -949,16 +1206,20 @@ function schematic(map,points){
 }
 
 function makeMap(node,events,pick=false){
- if(mapInstance)mapInstance.remove()
+ const inside=modal.contains(node)
+ if(inside)dialogMap?.remove()
  const points=events.filter(e=>Number.isFinite(e.lat)&&Number.isFinite(e.lng))
- const map=mapInstance=L.map(node,{preferCanvas:true,scrollWheelZoom:false,attributionControl:true})
+ const map=L.map(node,{preferCanvas:true,scrollWheelZoom:false,attributionControl:true})
+ if(inside)dialogMap=map
+ else mapInstance=map
  map.attributionControl.setPrefix(false)
  map.setView(points.length?[points[0].lat,points[0].lng]:[55.755,37.617],12)
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
  let loaded=false,fallback
  tiles.on('tileload',()=>{loaded=true;if(fallback)fallback.remove();node.classList.add('loaded')})
  tiles.on('tileerror',()=>{if(!loaded&&!fallback){node.classList.add('fallback');fallback=schematic(map,points)}})
- tiles.addTo(map)
+ if(streetTiles)tiles.addTo(map)
+ else{node.classList.add('fallback');fallback=schematic(map,points)}
  const marker=(lat,lng,n)=>L.marker([lat,lng],{icon:L.divIcon({className:'marker',html:'<b>'+n+'</b>',iconSize:[32,32]})}).addTo(map)
  if(pick){
   let pin=points.length?marker(points[0].lat,points[0].lng,'✓'):null
@@ -971,19 +1232,32 @@ function makeMap(node,events,pick=false){
   })
  }else{
   points.forEach((e,i)=>marker(e.lat,e.lng,i+1).on('click',()=>details(e)))
-  if(points.length>1)map.fitBounds(points.map(e=>[e.lat,e.lng]),{padding:[35,35],maxZoom:14})
+  map.fitAll=()=>map.fitBounds(points.map(e=>[e.lat,e.lng]),{padding:[35,35],maxZoom:14,animate:false})
+  if(points.length>1)map.fitAll()
  }
- setTimeout(()=>map.invalidateSize(),100)
+ setTimeout(()=>{if(node.isConnected)map.invalidateSize()},100)
+ return map
 }
 function displayMap(events){
  if(!$('#city').value&&events.some(e=>e.lat!=null)){
   $('#city').value=events.find(e=>e.lat!=null).city
   events=events.filter(e=>e.city===$('#city').value)
  }
- const points=events.filter(e=>Number.isFinite(e.lat)&&Number.isFinite(e.lng))
- page.innerHTML='<div class="bar title"><h2>События на карте</h2>'+btn('home','Вернуться к афише')+'</div><p class="muted">Меняйте город в шапке. На карте только события с доступными координатами.</p>'+
- (points.length?'<div class="mapLayout"><div id="geo"></div><div class="places">'+points.map((e,i)=>btn('detail','<b>'+(i+1)+'</b><span>'+esc(e.title)+'<br><small>'+esc(e.city)+' · '+date(e.date)+'</small></span>','place',e.id)).join('')+'</div></div>':'<p>Нет доступных точек</p>')
- if(points.length)makeMap($('#geo'),points)
+ const all=events.filter(e=>Number.isFinite(e.lat)&&Number.isFinite(e.lng))
+ const points=all.filter(e=>mapMode==='free'?!e.price&&e.remaining>0:mapMode==='open'?e.remaining>0:mapMode==='group'?e.companions>0:mapMode==='saved'?e.liked||e.joined:true)
+ page.innerHTML='<div class="bar title"><h2>События на карте</h2>'+(streetTiles?'':btn('streetMap','Загрузить улицы'))+btn('home','К афише')+'</div>'+
+ '<div class="modes">'+[['all','Все · '+all.length],['open','Есть места'],['free','Бесплатно'],['group','Ищут компанию'],['saved','Избранное и билеты']].map(([key,title])=>btn('mapMode',title,mapMode===key?'active':'',key)).join('')+'</div>'+
+ (points.length?'<div class="mapLayout"><div id="geo"></div><div><div class="bar mapCount"><b id="found"></b>'+btn('fit','Все точки','clear')+'</div><div class="places"></div></div></div>':'<p>Нет доступных точек. Измените фильтр или город.</p>')
+ if(!points.length)return
+ const map=makeMap($('#geo'),points)
+ function list(){
+  const bounds=map.getBounds()
+  const inView=points.map((e,i)=>({e,i})).filter(({e})=>bounds.contains([e.lat,e.lng]))
+  $('#found').textContent='В области · '+inView.length
+  $('.places').innerHTML=inView.map(({e,i})=>'<div class="mapLine">'+btn('locate',String(i+1),'spot',e.id).replace('<button','<button aria-label="Приблизить точку '+(i+1)+'"')+btn('detail','<span>'+esc(e.title)+'<br><small>'+date(e.date)+' · '+(e.remaining?money(e):'Мест нет')+'</small></span>','place',e.id)+'</div>').join('')||'<p>Переместите карту или нажмите «Все точки».</p>'
+ }
+ map.on('moveend',list)
+ list()
 }
 function qr(code){
  const q=qrcode(0,'M')
@@ -1003,10 +1277,7 @@ function extraDetails(e){
   html+='<div class="box">Просмотры · '+(e.views||0)+'<br>Билеты · '+(e.tickets??e.cap-e.remaining)+' · Прошли: '+(e.scanned||0)+'<br>Продажи: '+(e.income||0)+' ₽</div>'+btn('scanner','Проверить билет','primary wide',e.id)
  }
  if(!owner&&published(e)){
-  html+='<div class="box"><h3>Мне не с кем пойти</h3><small>Встречаемся у входа за 15 минут до начала. Участников группы: '+(e.companions||0)+'.</small>'
-  if(e.joined)html+=(e.company?'<p>'+esc(e.group?.join(' · '))+'</p>':'<p>Участники этой группы увидят ваше имя.</p>')+btn('company',e.company?'Покинуть группу':'Присоединиться','wide',e.id)
-  else html+='<p>После получения билета можно присоединиться к общей встрече.</p>'
-  html+='</div>'
+  html+=meeting(e)
  }
  if(e.ticket&&!e.used&&(!e.amount||offline)&&!e.refund&&published(e))html+=btn('leave','Отменить запись','wide danger',e.id)
  if(!offline&&e.ticket&&e.amount&&!e.used)html+=e.refund?'<p>'+(e.refund===1?'Заявка на возврат рассматривается. Проход временно закрыт.':'Возврат отклонён')+'</p>':btn('refund','Запросить возврат','wide',e.id)
@@ -1021,7 +1292,7 @@ function purchase(e){
  if(e.early&&e.date>Date.now()+86400000)prices['Early Bird']=e.early
  const demo=offline||e.demo
  show('<h2>'+esc(e.title)+'</h2><form data-form="purchase" data-id="'+e.id+'"><label>Категория<select name="tier">'+Object.entries(prices).map(([k,v])=>'<option value="'+k+'">'+k+' · '+v+' ₽</option>').join('')+'</select></label>'+input('Промокод · скидка 10%','promo','',32,'text','')+
- '<p id="pricePreview" aria-live="polite"></p>'+ (demo?(e.demo?'<p>Демо без списания. Для примера введите PULSE.</p>':'<p>Демо без списания.</p>'):'<p>Действующий промокод уменьшит итоговую сумму на 10%. Проверьте сумму в ЮKassa.</p>')+submit(demo?'Получить демобилет':'Перейти к оплате')+'</form>')
+ '<details class="rules"><summary>Правила покупки и возврата</summary>'+policies()+'</details><p id="pricePreview" aria-live="polite"></p>'+ (demo?(e.demo?'<p>Демо без списания. Для примера введите PULSE.</p>':'<p>Демо без списания.</p>'):'<p>Действующий промокод уменьшит итоговую сумму на 10%. Проверьте сумму в ЮKassa.</p>')+submit(demo?'Получить демобилет':'Перейти к оплате')+'</form>')
  const form=content.querySelector('form')
  form.oninput=()=>{
   const base=prices[form.elements.tier.value]
@@ -1035,6 +1306,7 @@ function plans(){
  (!me?btn('resumePlan','Войти','primary wide'):offline?btn('subscribe','Попробовать '+tier,'primary wide',tier):!state.payments?'<small>Магазин пока не подключён</small>':pending?pending.tier===tier?btn('subscribe','Продолжить оплату','primary wide',tier)+btn('verify','Проверить оплату','wide'):'Сначала завершите текущий заказ':btn('subscribe','Выбрать '+tier,'primary wide',tier))+'</div>'
  show('<h2>Организаторам</h2><p>30 дней доступа, без автоматических списаний. Билеты оплачиваются отдельно.</p>'+
  (offline||state.test?'<p class="badge">Деморежим · без реальных платежей</p>':'')+
+ '<details class="rules"><summary>Условия подписки и выплат</summary>'+policies()+'</details>'+
  option('VIP',state.price,'Публикация после модерации, тарифы, промокоды, гости, статистика и проверка QR.')+
  option('PRO',state.proPrice,'Всё из VIP и продвижение в верхней подборке. Значок проверенного организатора выдаёт администратор.')+
  '<small>Комиссия с продажи билетов · '+feeLabel()+'. Каждая покупка добавляет 30 дней доступа организатора. Продвижение продлевает только PRO.</small>')
@@ -1069,14 +1341,40 @@ async function startCamera(id){
   frame()
  }catch{stopCamera();error(Error('Нужны HTTPS и доступ к камере. Можно ввести код вручную.'))}
 }
+let demoCode=null
 function mailbox(purpose){
- if(!state.mail)return show('<h2>Почта не подключена</h2><p>Для писем нужен SMTP-сервер.</p>')
- show('<h2>'+(purpose==='verify'?'Подтвердить почту':'Сбросить пароль')+'</h2><form data-form="sendmail"><input type="hidden" name="purpose" value="'+purpose+'">'+(purpose==='reset'?input('Email','email','',254,'email'):'')+submit('Получить код')+'</form>')
+ if(!offline&&!state.mail)return show('<h2>Почта пока недоступна</h2><p>Отправка писем ещё не настроена. Попробуйте позже.</p>')
+ show('<h2>'+(purpose==='verify'?'Подтвердить почту':'Сбросить пароль')+'</h2><form data-form="sendmail"><input type="hidden" name="purpose" value="'+purpose+'">'+(purpose==='reset'?input('Email','email','',254,'email'):'<p class="break">'+(offline?'В HTML письмо не отправляется. Покажем учебный код для ':'Отправим код на ')+esc(me.email)+'</p>')+submit(offline?'Показать демокод':'Получить код')+'</form>')
 }
 async function sendmail(data){
- await request('sendmail',data)
- show('<h2>Введите код</h2><p>Если аккаунт существует, письмо придёт на почту. Код действует 15 минут.</p><form data-form="reset"><input type="hidden" name="purpose" value="'+data.purpose+'"><input type="hidden" name="email" value="'+esc(data.email)+'">'+input('Код','token','',32)+(data.purpose==='reset'?input('Новый пароль · от 10 символов','password','',128,'password'):'')+submit('Подтвердить')+'</form>')
+ const verify=data.purpose==='verify'
+ const accountId=me?.id
+ if(offline){
+  demoCode={id:accountId,value:String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0'),expires:Date.now()+900000}
+ }else await request('sendmail',data)
+ if(!modal.open||me?.id!==accountId)return
+ const note=offline?'Демо · письмо не отправлено. Введите учебный код <b class="mailCode">'+demoCode.value+'</b>':verify?'Код отправлен на <b>'+esc(me.email)+'</b>. Проверьте также папку «Спам».':'Если аккаунт существует, письмо придёт на почту.'
+ show('<h2>Введите код</h2><p class="break">'+note+'</p><p>Код действует 15 минут.</p><form data-form="reset"><input type="hidden" name="purpose" value="'+data.purpose+'"><input type="hidden" name="email" value="'+esc(data.email)+'">'+input('8 цифр из '+(offline?'примера':'письма'),'token','',8,'text','required inputmode="numeric" pattern="[0-9]{8}" autocomplete="one-time-code"')+(!verify?input('Новый пароль · от 10 символов','password','',128,'password'):'')+submit('Подтвердить')+'</form>'+btn('resend','Получить новый код','wide'))
+ const resend=content.querySelector('[data-do=resend]')
+ resend.onclick=async ev=>{
+  ev.stopPropagation()
+  resend.disabled=true
+  try{await sendmail(data)}catch(e){error(e)}finally{resend.disabled=false}
+ }
+ if(!offline){
+  const until=Date.now()+60000
+  function tick(){
+   if(!resend.isConnected)return
+   const left=Math.ceil((until-Date.now())/1000)
+   resend.disabled=left>0
+   resend.textContent=left>0?'Новый код через '+left+' с':'Получить новый код'
+   if(left>0)setTimeout(tick,1000)
+  }
+  tick()
+ }
+ content.querySelector('[name=token]').focus()
 }
+
 function moderation(){
  return '<details class="box"><summary>Жалобы и фотографии</summary>'+
  (state.stories||[]).map(s=>'<p>'+esc(s.title)+' · '+esc(s.body)+'</p>'+(s.approved?'':btn('publishStory','Опубликовать','',s.id))+btn('removeStory','Снять','',s.id)).join('')+
@@ -1109,7 +1407,7 @@ async function chatUpdate(data){
  try{
   let result
   if(offline){
-   const key='neon17-chat-'+id
+   const key='neon18-chat-'+local.account.id+'-'+id
    let items=JSON.parse(localStorage.getItem(key)||'[]')
    if(['reaction','vote'].includes(data?.op)){
     const m=items.find(m=>m.id===data.id)
@@ -1165,19 +1463,35 @@ async function inbox(){
  if(!me)return auth()
  try{
   await load()
-  const alerts=state.alerts||[]
-  const chats=state.events.filter(e=>e.unread&&!e.quiet)
-  show('<h2>Уведомления</h2>'+chats.map(e=>btn('chat',esc(e.title)+' · Новые сообщения: '+e.unread,'wide',e.id)).join('')+alerts.map(a=>{
-   const text=(a.seen?'':'● ')+esc(a.title)+' · '+esc(a.body)+' · '+date(a.stamp)
-   if(a.event===0)return btn(a.body.startsWith('Подписка')?'plan':'finance',text,'wide')
-   if((a.body.includes('упомянули')||a.body.startsWith('Объявление'))&&eventBy(a.event)?.joined)return btn('chat',text,'wide',a.event)
-   return eventBy(a.event)?btn('detail',text,'wide',a.event):'<p>'+text+'</p>'
-  }).join('')+(!alerts.length&&!chats.length?'<p>Новых уведомлений нет</p>':''))
-  if(alerts.some(a=>!a.seen)){
-   await request('read',{id:alerts[0].id})
-   alerts.forEach(a=>a.seen=true)
-   updateCount()
-  }
+  if(me)renderInbox('all')
+ }catch(e){error(e)}
+}
+function renderInbox(tab){
+ const alerts=state.alerts||[]
+ const chats=state.events.filter(e=>e.unread&&!e.quiet)
+ const fresh=alerts.filter(a=>!a.seen)
+ const chatRows=tab==='events'?[]:chats.map(e=>btn('chat','<b>'+esc(e.title)+'</b><small>Новых сообщений · '+e.unread+'</small>','notice fresh',e.id))
+ const rows=(tab==='chats'?[]:tab==='new'?fresh:alerts).map(a=>{
+  const text='<b>'+esc(a.title)+'</b><span>'+esc(a.body)+'</span><small>'+date(a.stamp)+'</small>'
+  const style='notice'+(a.seen?'':' fresh')
+  if(a.event===0)return btn(a.body.startsWith('Безопасность')?'security':a.body.startsWith('Подписка')?'plan':'finance',text,style)
+  if((a.body.includes('упомянули')||a.body.startsWith('Объявление'))&&eventBy(a.event)?.joined)return btn('chat',text,style,a.event)
+  return eventBy(a.event)?btn('detail',text,style,a.event):'<div class="'+style+'">'+text+'</div>'
+ })
+ const tabs=[['all','Все'],['new','Новые'],['events','Оповещения'],['chats','Чаты']]
+ show('<h2>Уведомления</h2><div class="modes inboxTabs">'+tabs.map(([k,v])=>btn('inboxTab',v,k===tab?'active':'',k)).join('')+'</div>'+
+ (fresh.length&&tab!=='chats'?btn('readAll','Прочитать все оповещения · '+fresh.length,'wide',alerts[0].id):'')+
+ (chatRows.concat(rows).join('')||'<p class="localHint">Здесь пока нет уведомлений.</p>')+
+ (offline?'<p class="localHint">В демо доступны локальные уведомления. Напоминания можно добавить в календарь из билета.</p>':
+ '<h3>Напоминания о начале</h3><p class="localHint">За сутки и за два часа при открытом сайте. Не влияет на сообщения чатов и изменения событий.</p>'+btn('reminderMode',state.mutedReminders?'Включить напоминания':'Отключить напоминания','wide')))
+}
+async function inboxAction(action,id){
+ const tab=$('.inboxTabs .active')?.dataset.id||'all'
+ const current=content.firstChild
+ try{
+  await request(action==='readAll'?'read':'reminderMode',action==='readAll'?{id}:{muted:!state.mutedReminders})
+  await load()
+  if(me&&modal.open&&current===content.firstChild)renderInbox(tab)
  }catch(e){error(e)}
 }
 function updateCount(){
@@ -1247,7 +1561,7 @@ function setupWizard(form,event,template){
  const panels=[...form.querySelectorAll('section')]
  const titles=['Место и время','Программа и правила','Места и билеты','Афиша','Как увидят гости']
  const fields=form.elements
- const key='tusa17-draft-'+(offline?'demo':'site')+'-'+me.id+'-'+(event?.id||'new')
+ const key='tusa18-draft-'+(offline?'demo'+local.account.id:'site')+'-'+me.id+'-'+(event?.id||'new')
  form.dataset.draft=key
  form.noValidate=true
  let step=0
@@ -1258,9 +1572,10 @@ function setupWizard(form,event,template){
   const values=Object.fromEntries(new FormData(form))
   delete values.picture
   delete values.extraPhotos
+  for(const field of ['place','lat','lng','promo'])delete values[field]
   try{
    localStorage.setItem(key,JSON.stringify({values,token:form.dataset.token}))
-   status.textContent='Черновик сохранён на устройстве. После закрытия прикрепите фото заново.'
+   status.textContent='Черновик без адреса, координат, промокода и фото сохранён на устройстве.'
   }catch{status.textContent='Браузер не смог сохранить черновик'}
  }
  const apply=data=>{
@@ -1377,7 +1692,7 @@ function securityPanel(){
  (d.active&&!d.current?btn('revokeDevice','Завершить сеанс','wide',d.id):'')+'</div>').join('')
  const blocked=state.ignored.map(u=>'<div class="bar">'+esc(u.name)+btn('unignore','Показывать', '',u.id)+'</div>').join('')
  show('<h2>Безопасность</h2>'+btn('password','Сменить пароль','wide')+
- (state.factor?btn('disableFactor','Отключить второй шаг','wide'):btn('setupFactor','Подключить аутентификатор','primary wide'))+
+ (state.factor&&state.safety?.mandatory?'<p>Для администратора второй шаг обязателен.</p>':state.factor?btn('disableFactor','Отключить второй шаг','wide'):btn('setupFactor','Подключить аутентификатор','primary wide'))+
  '<h3>История входов</h3>'+devices+btn('endSessions','Выйти на других устройствах','wide')+
  (blocked?'<h3>Скрытые авторы</h3>'+blocked:'')+(!me.admin?btn('erase','Удалить профиль','wide danger'):''))
 }

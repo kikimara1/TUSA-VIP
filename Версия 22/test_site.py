@@ -14,12 +14,12 @@ class SiteTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.app = create_app(dict(DATABASE=Path(tmp.name)/'test.sqlite', DEMO=False, TESTING=True,
+        self.app = create_app(dict(DATABASE=Path(tmp.name)/'test.sqlite', DEMO=False, TESTING=True, ADMIN_2FA=False,
                                    PUBLIC='https://example.org', SHOP='mock', KEY='mock', TEST_SHOP=True,
                                    PRICE=499))
         self.user = self.app.test_client()
         self.guest = self.app.test_client()
-        self.payload = dict(email='user@example.org', password='demo-user-password', adult=True, name='Аня')
+        self.payload = dict(email='user@example.org', password='demo-user-password', adult=True, name='Аня',terms=True,privacy=True,legalRevision='22.1')
         self.event = dict(title='Ночь', city='Москва', place='Лофт', date=now()+DAY, cap=1,
                           genre='Техно', description='Танцы', art=0)
         self.post(self.user,'register',self.payload)
@@ -47,6 +47,31 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(create.call_count,1)
             return dict(id=remote,metadata=create.call_args.kwargs['json']['metadata'],
                         amount=dict(currency='RUB',value='499.00'),status='succeeded',paid=True,test=True)
+
+    def test_login_after_restart(self):
+        import sqlite3
+        from werkzeug.security import check_password_hash
+        uid = self.state(self.user)['me']['id']
+        cookie = self.app.config['SESSION_COOKIE_NAME']
+        previous = self.user.get_cookie(cookie).value
+        self.post(self.user, 'logout')
+        path = self.app.config['DATABASE']
+        import vault
+        db = vault.connect(path,self.app.config['DB_KEY'])
+        try:
+            stored = db.execute('SELECT password FROM users WHERE id=?', (uid,)).fetchone()[0]
+            self.assertNotEqual(stored, self.payload['password'])
+            self.assertTrue(check_password_hash(stored, self.payload['password']))
+        finally:
+            db.close()
+        restarted = create_app(dict(DATABASE=path, TESTING=True, DEMO=False, TEST_SHOP=True))
+        client = restarted.test_client()
+        client.set_cookie(cookie, previous)
+        self.assertIsNone(self.state(client)['me'])
+        self.post(client, 'login', dict(self.payload, password='wrong-password'), 401)
+        self.assertIsNone(self.state(client)['me'])
+        self.post(client, 'login', self.payload)
+        self.assertEqual(self.state(client)['me']['id'], uid)
 
     def test_profile_login(self):
         self.post(self.user,'logout')
