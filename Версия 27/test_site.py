@@ -20,7 +20,7 @@ class SiteTest(unittest.TestCase):
         self.user = self.app.test_client()
         self.guest = self.app.test_client()
         self.payload = dict(email='user@example.org', password='demo-user-password', adult=True, name='Аня',terms=True,privacy=True,legalRevision='22.1')
-        self.event = dict(title='Ночь', city='Москва', place='Лофт', date=now()+DAY, cap=1,
+        self.event = dict(title='Ночь', city='Москва', place='Лофт', date=now()+DAY, cap=1,capacity=5000,responsible=True,
                           genre='Техно', description='Танцы', art=0)
         self.post(self.user,'register',self.payload)
 
@@ -96,7 +96,7 @@ class SiteTest(unittest.TestCase):
         with patch('server.gateway',return_value=paid):
             self.post(self.user,'verify')
         self.post(self.user,'create',dict(self.event,price=750))
-        self.post(admin,'approve',dict(id=1))
+        self.post(admin,'approve',dict(id=1,checked=True))
         self.post(self.guest,'register',dict(self.payload,email='buyer@example.org'))
         self.post(self.guest,'join',dict(id=1),409)
         with patch('server.gateway',return_value=dict(test=True,id='ticket',confirmation={'confirmation_url':'https://example.org/pay'})) as create:
@@ -149,7 +149,7 @@ class SiteTest(unittest.TestCase):
         self.assertFalse(self.state(self.guest)['events'])
         event=dict(id=self.state(admin)['events'][0]['id'])
         self.post(self.user,'approve',event,403)
-        self.post(admin,'approve',event)
+        self.post(admin,'approve',dict(event,checked=True))
         self.post(self.guest,'register',dict(self.payload,email='guest@example.org'))
         self.post(self.guest,'like',event)
         self.post(self.guest,'join',event)

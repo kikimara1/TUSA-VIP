@@ -66,6 +66,33 @@ async function simulate(action,d){
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
  switch(action){
+  case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
+  case 'trust':case 'refuseHost':case 'revokeHost':
+   l.account.trusted=action==='trust'
+   if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
+   break
+  case 'supportNew':case 'supportReply':case 'supportOpen':case 'supportClose':{
+   l.cases??=[]
+   if(action==='supportNew')l.cases.unshift({id:Date.now(),topic:d.topic,user:l.me.id,name:l.me.name,event:d.event,messages:[]})
+   const t=d.id?l.cases.find(x=>x.id===d.id):l.cases[0]
+   t.closed=action==='supportClose'
+   t.messages.push({body:d.body||(t.closed?'Обращение закрыто':'Обращение открыто повторно'),stamp:Date.now(),staff:l.me.admin})
+   break
+  }
+  case 'circleJoin':
+   l.discover=true;l.dm=false;l.people=[
+    {name:'Алиса',id:805,accepted:1,city:'Москва',interests:'Хаус, Кино',color:'#fbbbff'},
+    {name:'Миша',id:806,sender:806,city:'Пермь',interests:'Настолки, Квизы',color:'#afffe2'},
+    {name:'Полина',id:807,city:'Москва',interests:'Концерты, Техно',color:'#cfabff'}];break
+  case 'circleQuit':l.discover=false;l.people=[];l.outgoing=[];break
+  case 'befriend':case 'acceptFriend':case 'dropFriend':{
+   const u=l.people.find(x=>x.id===d.id)
+   u.accepted=action==='acceptFriend';u.sender=action==='befriend'?l.me.id:null
+   break
+  }
+  case 'inviteFriend':
+   if((l.outgoing??=[]).some(x=>x.event===d.event&&x.id===d.id))throw Error('Приглашение уже отправлено')
+   l.outgoing.push(d);break
   case 'reset':
    if(d.purpose!=='verify'||demoCode?.id!==l.me.id||demoCode.expires<Date.now()||d.token!==demoCode.value)throw Error('Код неверный или устарел')
    l.me.demoVerified=true
@@ -115,6 +142,7 @@ async function simulate(action,d){
    break
   }
   case 'profile':{
+   if(d.hidden){l.discover=false;l.people=[];l.outgoing=[]}
    l.prefs={frame:d.frame,styles:d.styles}
    l.myHandle=d.handle.toLowerCase()
    if(d.background)l.background=d.background
@@ -147,7 +175,7 @@ async function simulate(action,d){
   case 'approve':case 'reject':case 'cancel':
    e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
    e.reason=d.reason;break
-  case 'trust':l.account.trusted=!l.account.trusted;break
+
   case 'block':case 'unblock':throw Error('Блокировка доступна на сервере')
  }
  if(['join','demoBuy','queue'].includes(action))l.alerts.unshift({id:Date.now(),stamp:Date.now(),event:e.id,title:e.title,body:action==='queue'?'Вы в листе ожидания':'Билет получен'})

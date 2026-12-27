@@ -206,7 +206,7 @@ function profileMenu(){
  hideProfile()
  pop.innerHTML=me?'<div class="menuName">'+avatar(me)+'<div><b>'+esc(me.name)+'</b><small>'+mailLabel()+'</small></div></div>'+
  btn('account',icon('user')+'Мой профиль')+btn('plans',icon('ticket')+'Мои билеты')+
- btn('likes',icon('heart')+'Избранное')+((offline?!me.demoVerified&&!me.admin:!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
+ btn('likes',icon('heart')+'Избранное')+btn('circle',icon('user')+'Друзья')+((offline?!me.demoVerified&&!me.admin:!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
  btn('logout','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg>Выйти из профиля'):''
 }
 function mailLabel(){
@@ -397,7 +397,7 @@ function details(e){
  }
  if(e.sold)controls='<p>Все места заняты. Уведомим о свободном месте без автоматической брони.</p>'+btn(e.queued?'unqueue':'queue',e.queued?'Покинуть лист ожидания':'Встать в лист ожидания','primary wide',e.id)
  else if(e.queued)controls+=btn('unqueue','Отключить ожидание','wide',e.id)
- if(me?.admin&&e.status==='pending'&&e.date>Date.now())controls+=btn('approve','Опубликовать','primary wide',e.id)+btn('reject','Отклонить','wide danger',e.id)
+ if(me?.admin&&e.status==='pending'&&e.date>Date.now())controls+='<div class="box">Мест '+e.cap+' из '+(e.capacity||'не указано')+'<p>'+esc(e.flags||(!e.capacity?'Требуется новая заявка':'Проверьте адрес и условия допуска'))+'</p></div>'+btn('approve','Опубликовать','primary wide',e.id)+btn('reject','Отклонить','wide danger',e.id)
  if(published(e)&&e.approval&&!e.joined&&!hosted(e)&&!e.waiting&&e.application!=='accepted')
   controls=e.application?'<p>'+(e.application==='pending'?'На рассмотрении':'Заявка отклонена')+'</p>':btn('apply','Подать заявку','primary wide',e.id)
  if(published(e)&&hosted(e)){
@@ -532,7 +532,7 @@ function orderHistory(){
   const label=o.refund===1?'Возврат на проверке':o.refund===2?'Возврат отклонён':payments[o.status]
   const title=o.title||eventBy(o.event)?.title||(o.event?'Событие №'+o.event:'Подписка')
   const verify=o.status==='pending'?btn('checkOrder','Проверить','',o.event||0):''
-  return '<div class="ledgerLine"><div><b>'+esc(title)+' · '+esc(o.tier)+'</b><small>'+date(o.created,true)+' · '+esc(label)+'</small></div><b>'+rub(o.amount*100)+'</b>'+verify+'</div>'
+  return '<div class="ledgerLine"><div><b>'+esc(title)+' · '+esc(o.tier)+'</b><small>'+date(o.created,true)+' · '+esc(label)+(o.partial?' · частичный возврат '+o.partial+' ₽':'')+'</small>'+(o.receipt?'<small>Чек · '+receiptLabel(o.receipt)+(o.refundReceipt?' · возврат '+receiptLabel(o.refundReceipt):'')+'</small>':'')+'</div><b>'+rub(o.amount*100)+'</b>'+verify+'</div>'
  }).join('')
  return '<details class="box"><summary>История платежей</summary>'+entries+'</details>'
 }
@@ -557,7 +557,7 @@ function financeAdmin(){
  const refunds=state.refunds.map(r=>{
   const label=r.job?'Обновить статус':r.started?'Повторить запрос':'Вернуть '+rub(r.amount*100)
   return '<div class="ledgerLine"><div><b>'+esc(r.title)+' · '+rub(r.amount*100)+'</b>'+
-   '<small>Плательщик №'+r.payer+' · '+esc(r.remote)+'</small>'+
+   (r.amount<r.original?'<small>Частичный возврат из '+r.original+' ₽</small>':'')+'<small>Плательщик №'+r.payer+' · '+esc(r.remote)+'</small>'+
    (r.eventStatus==='canceled'?'<small>Событие отменено</small>':'')+'</div><div class="actions">'+
    btn('refundSend',label,'primary',r.id)+btn('refundCheck','Сверить с ЮKassa','',r.id)+
    (!r.started&&r.eventStatus!=='canceled'?btn('refundDeny','Отклонить','danger',r.id):'')+'</div></div>'
@@ -627,14 +627,14 @@ async function financePage(){
   const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h2>Доход от событий</h2><p>Рассчитайте выручку для своей встречи. На сервере здесь появятся реальные продажи, возвраты и заявки на выплату.</p>'+btn('create','Создать событие','primary')+'</section>':
    '<section class="moneyBox wallet"><small>'+(state.test?'Тестовый магазин · ':'')+'Доступно к выплате</small><h2>'+rub(Math.max(0,report.balance))+'</h2>'+
    (report.balance<0?moneyLine('К зачёту из будущих продаж',-report.balance):'')+
-   moneyLine('Ожидает начисления',report.held)+moneyLine('В заявках',report.reserved)+moneyLine('Переведено',report.sent)+
+   moneyLine('Ожидает начисления',report.held-report.retained)+(report.retained?moneyLine('Удержано до ручной сверки',report.retained):'')+moneyLine('В заявках',report.reserved)+moneyLine('Переведено',report.sent)+
    (canRequest?btn('payoutRequest','Запросить выплату','primary wide',report.balance):'')+
    '<p>Сумма доступна через 24 часа после начала события. Открытые возвраты исключены из расчёта.</p></section>'
   const breakdown=report?'<section class="moneyBox"><h3>За всё время</h3>'+moneyLine('Продажи билетов',report.gross)+
    moneyLine('Возвращено',report.returned)+moneyLine('Возврат на проверке',report.reviewing)+moneyLine('Комиссия',report.fees)+moneyLine('Начислено',report.net)+
    (sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':'')+'</section>':''
   page.innerHTML=heading+'<div class="walletGrid">'+main+breakdown+calculator()+'</div>'+
-   (offline?reportExample():'')+
+   (offline?reportExample():sales.length?incomeGraph(report):'')+
    (sales.length?'<h3 class="stamp">По событиям</h3>'+sales.map(eventReport).join(''):'')+
    (report?.history.length?'<h3 class="stamp">История выплат</h3><section class="moneyBox">'+report.history.map(t=>transferRow(t)).join('')+'</section>':'')
   $('.estimator').oninput=calculate
@@ -652,7 +652,8 @@ function profile(){
  <div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
  <div class="box bar"><div><h3>${pro()?'PRO до '+date(me.pro,true)+' · ':''}Подписка организатора</h3>${active()?'Активна до '+date(me.until,true):'Создавайте свои события за '+price()+' на 30 дней'}</div>
  ${btn('plan',active()?'Продлить':'О подписке','primary')}</div>
- ${orderHistory()}
+ <section class="bar box"><div><h3>Друзья и компания</h3>${state.discover?'Друзей · '+state.people.filter(p=>p.accepted).length:'Найдите тех, кто разделяет ваши интересы'}</div>${btn('circle','Открыть')}</section>
+ ${supportPanel()}${hostPanel()}${orderHistory()}
  <details class="box"><summary>Витрина и история посещений</summary>
  <p>${state.events.some(e=>e.used)?'Первый выход':'Первый выход · после проверки билета на входе'}${state.events.some(hosted)?' · Организатор':''}</p>
  ${state.events.filter(e=>e.used).sort((a,b)=>b.date-a.date).map(e=>btn('detail',esc(e.title)+' · '+date(e.date,true),'wide',e.id)).join('')||'Пока нет посещений'}</details>
@@ -718,6 +719,9 @@ function create(e,template){
  <label>Правила посещения<textarea name="rules" maxlength="600"></textarea></label>
  <label>Вопросы и ответы<textarea name="faq" maxlength="800"></textarea></label></section>
  <section> ${input('Количество мест','cap',30,4,'number','min="1" max="5000" required')}
+ ${input('Допустимая вместимость площадки','capacity',e?.capacity||'',4,'number','min="1" max="5000" required')}
+ <label><input name="responsible" type="checkbox" required> Я получил разрешение площадки, отвечаю за безопасность, свободные выходы и число гостей</label>
+ <label id="quietRule"><input name="quiet" type="checkbox"> Для квартирника согласую встречу с собственником, соблюдаю местные часы тишины и не публикую номер квартиры</label>
  ${input('Цена билета в ₽ · 0 для бесплатного входа','price',0,6,'number','min="0" max="100000" required')}
  <details><summary>Категории билетов и скидки</summary>
  ${input('VIP · 0 отключает тариф','vip',0,6,'number','min="0" max="100000" required')}
@@ -753,13 +757,19 @@ function create(e,template){
 }
 function admin(){
  const queue=state.events.filter(e=>(e.status==='pending'||e.revision)&&e.date>Date.now())
- page.innerHTML=`<h2>Управление сайтом</h2>${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
+ page.innerHTML=`<h2>Управление сайтом</h2>${supportPanel()}${hostQueue()}${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
  ${queue.length?grid(queue):'<p>Все заявки рассмотрены.</p>'}
- <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.admin?'':btn('trust',u.trusted?'Снять галочку':'Подтвердить организатора','',u.id)}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
+ <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.trusted?btn('revokeHost','Отозвать проверку','',u.id):''}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
  <details class="box"><summary>Последние платежи</summary>${state.sales.map(o=>'<p>#'+o.user+' · '+o.amount+' ₽ · '+payments[o.status]+' · '+date(o.created,true)+'</p>').join('')||'<p>Платежей пока нет</p>'}</details>
  <h3>Опубликованные вечеринки</h3>`+grid(visible())
 }
 async function save(action,data={}){
+ if(!offline&&!state.test&&!data.password&&['payoutRequest','payoutClaim','payoutReject','payoutSent','refundSend','refundDeny'].includes(action)){
+  const uid=me.id
+  show('<h2>Подтвердите операцию</h2><form data-form="confirmMoney">'+passwordInput()+submit('Подтвердить')+'</form>')
+  content.querySelector('form').sendMoney=password=>uid===me?.id&&save(action,{...data,password})
+  return
+ }
  if(action==='pay'&&!offline&&!state.test){
   if(!confirm('Подтверждаю условия покупки и возврата, редакция '+state.legalRevision+'. Перейти к оплате?'))return
   data.saleRevision=state.legalRevision
@@ -785,6 +795,10 @@ async function save(action,data={}){
   modal.close()
   await load()
   if(['second','login','register','demo','profile','create','demoPay','verify'].includes(action))go('account')
+  if(action.startsWith('support'))return helpThread(result.thread||data.id||state.cases[0].id)
+  if(['circleJoin','circleQuit','befriend','dropFriend','acceptFriend'].includes(action))return circle()
+  if(action==='inviteFriend')return notify(offline?'Демо · приглашение сохранено':'Приглашение отправлено')
+  if(action==='sendLetter')return friendChat(data.id)
   if(result.backup)return show('<h2>Защита включена</h2><p>Сохраните одноразовый резервный код в безопасном месте. Вход по нему отключит второй шаг и завершит другие сеансы.</p><code class="break">'+esc(result.backup)+'</code>'+btn('close','Код сохранён','primary wide'))
   if(result.recovered)notify('Вход по резервному коду. Подключите аутентификатор заново.')
   if(['disableFactor','endSessions','revokeDevice','ignore'].includes(action))return securityPanel()
@@ -870,6 +884,24 @@ document.addEventListener('click',async ev=>{
  if(['home','venues','map','likes','plans','account','admin','finance'].includes(action))return go(action)
  if(!me&&['like','join','apply','queue','resumeEvent'].includes(action))return requireLogin(()=>details(eventBy(id)))
  switch(action){
+  case 'hostForm':return hostForm()
+  case 'trust':if(confirm('Данные сверены в реестре ФНС, полномочия заявителя подтверждены?'))return save(action,{id,checked:true});return
+  case 'refuseHost':case 'revokeHost':return show('<h2>Решение по заявке</h2><form data-form="'+action+'" data-id="'+id+'">'+input('Причина','reason','',240)+submit('Подтвердить')+'</form>')
+  case 'approve':if(confirm('Проверены адрес, разрешение площадки, вместимость и условия безопасности?'))return save(action,{id,checked:true});return
+  case 'support':return helpDesk()
+  case 'supportEvent':return helpForm(id)
+  case 'supportView':return helpThread(id)
+  case 'supportReload':return load().then(()=>helpThread(id)).catch(error)
+  case 'circle':return circle()
+  case 'person':return person(id)
+  case 'friendChat':return friendChat(id)
+  case 'circleQuit':if(!confirm('Скрыться из поиска и удалить все связи, приглашения и личную переписку?'))return;break
+  case 'dropFriend':if(!confirm('Удалить связь и переписку?'))return;break
+  case 'invitePicker':{
+   const friends=state.people?.filter(u=>u.accepted)||[]
+   return show('<h2>Позвать друга</h2><p>Приглашение не бронирует место. Друг сам оформит билет.</p>'+(friends.length?friends.map(u=>`<button class="wide" data-do="inviteFriend" data-id="${u.id}" data-event="${id}">${esc(u.name)}</button>`).join(''):btn('circle','Найти компанию','primary wide')))
+  }
+  case 'inviteFriend':return save(action,{id,event:+b.dataset.event})
   case 'privacyCenter':return privacyCenter()
   case 'personalize':
    try{localStorage.setItem(preferenceKey(),personalized()?'off':'on')}catch{return notify('Настройки браузера недоступны')}
@@ -1022,7 +1054,10 @@ document.addEventListener('click',async ev=>{
    if(action==='refundSend'&&!request.job&&!confirm((state.test?'Тестовый режим. ':'')+'Вернуть '+rub(request.amount*100)+' на исходный счёт за «'+request.title+'»?'))return
    return save(action,{order:request.id})
   }
-  case 'refund':if(!confirm('Отправить заявку и временно закрыть проход?'))return;break
+  case 'refund':{
+   const total=eventBy(id).amount
+   return show('<h2>Возврат билета</h2><p>Полный возврат · '+total+' ₽. На время проверки проход закрывается. При любом подтверждённом возврате билет аннулируется. Деньги поступят на исходный счёт.</p><form data-form="refund" data-id="'+id+'" data-total="'+total+'">'+input('Сумма в ₽','amount',total,6,'number','min="1" max="'+total+'" required')+submit('Запросить возврат')+'</form>')
+  }
   case 'stars':{const [event,stars]=b.dataset.id.split('-').map(Number);return save('rate',{id:event,stars})}
   case 'report':return show('<h2>Сообщить о проблеме</h2><form data-form="report"><input type="hidden" name="id" value="'+id+'">'+input('Причина','reason','',300)+submit('Отправить')+'</form>')
   case 'scanner':return show('<h2>Контроль входа</h2><video muted playsinline></video>'+btn('camera','Сканировать камерой','wide',id)+'<form data-form="scan" data-id="'+id+'">'+input('Код билета','code','',50)+submit('Отметить вход')+'</form>')
@@ -1071,6 +1106,15 @@ document.addEventListener('submit',async ev=>{
  }
  const data=Object.fromEntries(new FormData(form)), action=form.dataset.form
  try{
+  if(['refuseHost','revokeHost'].includes(action))data.id=Number(form.dataset.id)
+  if(action==='supportNew'&&form.dataset.id)data.event=+form.dataset.id
+  if(action==='supportReply')data.id=+form.dataset.id
+  if(action==='refund'){
+   data.amount=+data.amount;data.id=+form.dataset.id;data.partial=data.amount<+form.dataset.total
+   if(data.partial&&!confirm('Подтверждаю частичный возврат '+data.amount+' ₽ из '+form.dataset.total+' ₽ с аннулированием билета.'))return
+  }
+  if(action==='confirmMoney')return form.sendMoney(data.password)
+  if(action==='sendLetter')data.id=+form.dataset.id
   if(['payoutSent','payoutReject'].includes(action))return save(action,{...data,id:Number(form.dataset.id)})
   if(action==='post')return save(action,{id:Number(form.dataset.id),image:await readPicture(data.image),body:data.body})
   if(['gift','helper'].includes(action))return save(action,{id:Number(form.dataset.id),target:Number(data.target)})
@@ -1130,6 +1174,9 @@ document.addEventListener('submit',async ev=>{
    if(+data.vip&&(!+data.price||+data.vip<+data.price))throw Error('VIP не может быть дешевле основного платного билета')
    if(+data.early>+data.price)throw Error('Early Bird не может быть дороже основного билета')
    data.promo=data.promo.trim().toUpperCase()
+   data.capacity=+data.capacity;data.responsible=!!data.responsible;data.quiet=!!data.quiet
+   if(+data.cap>data.capacity)throw Error('Мест больше, чем допускает площадка')
+   if(data.genre==='Квартирники'&&!data.quiet)throw Error('Подтвердите правила квартирника на шаге 3')
    data.approval=!!data.approval;data.private=!!data.private;data.promoted=!!data.promoted
    for(const k of ['lat','lng'])data[k]=data[k]===''?null:Number(data[k])
    data.vip=Number(data.vip);data.early=Number(data.early)
@@ -1155,6 +1202,7 @@ document.addEventListener('submit',async ev=>{
    if(data.wall?.size)data.background=await readPicture(data.wall)
    delete data.wall
    data.hidden=!data.publish
+   if(state.discover&&data.hidden&&!confirm('Скрыть профиль и удалить дружеские связи, приглашения и личную переписку?'))return
    data.legalRevision=state.legalRevision
    delete data.publish
    data.cover=Number(data.cover)
@@ -1268,6 +1316,7 @@ function extraDetails(e){
  const owner=hosted(e)
  let html=''
  if(owner&&e.status==='approved'&&e.date<=Date.now())html+=btn('writeStory','Как всё прошло?','wide',e.id)
+ if(e.hostStats?.finished>=3)html+='<p>Доля событий без отмен · '+Math.round(100*(1-e.hostStats.canceled/e.hostStats.finished))+'% из '+e.hostStats.finished+'</p>'
  if(e.trusted)html+='<span class="badge">✓ Проверенный организатор</span> '
  if(e.rating)html+='<span class="badge">★ '+e.rating+' / 5</span>'
  if(e.promoted)html+='<span class="badge">Промо · PRO</span>'
@@ -1282,6 +1331,8 @@ function extraDetails(e){
  if(e.ticket&&!e.used&&(!e.amount||offline)&&!e.refund&&published(e))html+=btn('leave','Отменить запись','wide danger',e.id)
  if(!offline&&e.ticket&&e.amount&&!e.used)html+=e.refund?'<p>'+(e.refund===1?'Заявка на возврат рассматривается. Проход временно закрыт.':'Возврат отклонён')+'</p>':btn('refund','Запросить возврат','wide',e.id)
  if(e.used&&e.date<Date.now())html+='<p>Оценить организатора</p>'+[1,2,3,4,5].map(i=>btn('stars',i+'★','',e.id+'-'+i)).join('')
+ if(me&&published(e))html+=btn('invitePicker','Позвать друга','wide',e.id)
+ if(me)html+=btn('supportEvent','Связаться с поддержкой','wide',e.id)
  if(!owner&&me)html+=btn('report','Пожаловаться','wide danger',e.id)
  return html
 }
@@ -1474,7 +1525,7 @@ function renderInbox(tab){
  const rows=(tab==='chats'?[]:tab==='new'?fresh:alerts).map(a=>{
   const text='<b>'+esc(a.title)+'</b><span>'+esc(a.body)+'</span><small>'+date(a.stamp)+'</small>'
   const style='notice'+(a.seen?'':' fresh')
-  if(a.event===0)return btn(a.body.startsWith('Безопасность')?'security':a.body.startsWith('Подписка')?'plan':'finance',text,style)
+  if(a.event===0)return btn(a.body.startsWith('Друзья')?'circle':a.body.startsWith('Поддержка')?'support':a.body.startsWith('Организатор')?'account':a.body.startsWith('Безопасность')?'security':a.body.startsWith('Подписка')?'plan':'finance',text,style)
   if((a.body.includes('упомянули')||a.body.startsWith('Объявление'))&&eventBy(a.event)?.joined)return btn('chat',text,style,a.event)
   return eventBy(a.event)?btn('detail',text,style,a.event):'<div class="'+style+'">'+text+'</div>'
  })
@@ -1635,6 +1686,10 @@ function setupWizard(form,event,template){
   if(posterUrl)URL.revokeObjectURL(posterUrl)
   panels.forEach((panel,index)=>panel.hidden=index!==step)
   $('#steps').value=step+1
+  $('#quietRule').hidden=form.elements.genre.value!=='Квартирники'
+  form.elements.quiet.required=!$('#quietRule').hidden
+  form.elements.cap.max=form.elements.capacity.value||5000
+  form.elements.capacity.oninput=()=>{form.elements.cap.max=form.elements.capacity.value||5000}
   $('#stepTitle').textContent=(step+1)+' / 5 · '+titles[step]
   back.hidden=step===0
   next.hidden=step===4
@@ -1741,3 +1796,78 @@ window.addEventListener('popstate',()=>{
  section=location.pathname==='/venues'?'venues':'home'
  go(section)
 })
+
+function hostPanel(){
+ const item=state.checks?.find(c=>c.user===me.id)
+ return '<section class="box bar"><div><h3>Проверка организатора</h3>'+(me.trusted?'✓ Организатор проверен':item?.status==='pending'?'Заявка на рассмотрении':esc(item?.reason||'Подайте заявку от ИП или организации.'))+'</div>'+(!me.trusted&&item?.status!=='pending'?btn('hostForm','Подать заявку','primary'):'')+'</section>'
+}
+function hostForm(){
+ show('<h2>Проверка организатора</h2><p>'+(offline?'Демо · используйте только вымышленные реквизиты.':'Проверяем формат и контрольные цифры. Сотрудник вручную сверяет данные с реестром ФНС и проверяет полномочия.')+'</p><form data-form="applyHost">'+input('Название компании или ИП','company','',140)+input('ИНН','inn','',12,'text','required inputmode="numeric" pattern="[0-9]{10}([0-9]{2})?"')+input('ОГРН или ОГРНИП','registry','',15,'text','required inputmode="numeric" pattern="[0-9]{13}([0-9]{2})?"')+submit('Отправить на проверку')+'</form>')
+}
+function hostQueue(){
+ const pending=state.checks?.filter(c=>c.status==='pending')||[]
+ return pending.length?'<section class="box"><h3>Проверка организаторов · '+pending.length+'</h3>'+pending.map(c=>'<p class="break">'+esc(c.company)+' · '+esc(c.name)+' №'+c.user+'<br>ИНН '+esc(c.inn)+' · ОГРН / ИП '+esc(c.registry)+'</p><div class="actions"><a href="https://egrul.nalog.ru/" target="_blank" rel="noopener noreferrer">Реестр ФНС ↗</a>'+btn('trust','Подтвердить','primary',c.user)+btn('refuseHost','Отклонить','',c.user)+'</div>').join('')+'</section>':''
+}
+
+function supportPanel(){
+ const n=state.cases?.filter(c=>!c.closed).length||0
+ return `<section class="box bar"><div><h3>Поддержка</h3>${n?'Открыто обращений · '+n:'Вопросы, жалобы и споры'}</div>${btn('support','Мои обращения')}</section>`
+}
+function helpDesk(){
+ show('<h2>Поддержка</h2>'+(offline?'<p>Локальное демо. Для ответа переключитесь в демо админки.</p>':'')+btn('supportEvent','Новое обращение','primary wide')+(state.cases||[]).map(t=>btn('supportView',`№${t.id} · ${esc(t.topic)} · ${t.closed?'Закрыто':t.messages.at(-1)?.staff?'Ответ поддержки':'В работе'}`,'wide',t.id)).join(''))
+}
+function helpText(){return '<label>Сообщение<textarea required maxlength="1500" name="body" placeholder="Не указывайте пароли и данные карты"></textarea></label>'+submit('Отправить')}
+function helpForm(id){
+ show(`<h2>Новое обращение</h2><p>${esc(eventBy(id)?.title||'Связаться с администрацией')}</p><form data-form="supportNew" data-id="${id||''}"><label>Тема<select name="topic">${['Вопрос','Жалоба','Обжалование','Спор','Платёж'].map(t=>'<option>'+t+'</option>').join('')}</select></label>${helpText()}</form>`)
+}
+function helpThread(id){
+ const t=state.cases?.find(x=>x.id===id)
+ if(!t)return helpDesk()
+ show(`<h2>${esc(t.topic)} №${t.id}</h2><p>${esc(t.name)} · ${t.event?'Событие №'+t.event+' '+esc(eventBy(t.event)?.title||''):''}</p>`+
+ t.messages.map(m=>`<div class="threadLine ${!!m.staff===!!me.admin?'mine':''}"><small>${m.staff?'Поддержка':'Участник'} · ${date(m.stamp,true)}</small>${esc(m.body)}</div>`).join('')+
+ (t.closed?btn('supportOpen','Открыть снова','wide',id):`<form data-form="supportReply" data-id="${id}">${helpText()}</form>`+btn('supportClose','Закрыть обращение','wide',id))+
+ '<div class="actions">'+btn('supportReload','Обновить','',id)+btn('support','Все обращения')+'</div>')
+ modal.scrollTop=modal.scrollHeight
+}
+function receiptLabel(code){return ({succeeded:'зарегистрирован',canceled:'ошибка регистрации'})[code]||'ожидает регистрации'}
+function incomeGraph(report){
+ const max=Math.max(1,...report.events.map(e=>e.gross))
+ return `<section class="moneyBox"><h3>Продажи · ${report.sold} бил.</h3><p>Средний чек ${rub(Math.round(report.gross/report.sold))} · доля возвратов по сумме ${(100*report.returned/Math.max(1,report.gross)).toFixed(1)}%</p>`+
+ report.events.slice(0,8).map(e=>`<div class="bar"><span>${esc(e.title)}</span><b>${rub(e.gross)}</b></div><progress style="width:100%;accent-color:#baff51" max="${max}" value="${e.gross}"></progress>`).join('')+'</section>'
+}
+function circle(){
+ if(!state.discover)return show('<h2>Друзья и компания</h2><p>Показывать другим участникам поиска имя, ник, город, интересы, описание и проверенную фотографию. Приглашения доступны только друзьям.</p>'+
+ (offline?'<p>Демо · все участники вымышлены.</p>':'')+(me.hidden?'<p>Сначала включите показ профиля в настройках оформления.</p>'+btn('edit','Оформить профиль','wide'):btn('circleJoin','Согласен, включить поиск','primary wide')))
+ const people=state.people||[]
+ const split=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
+ const own=split(me.interests)
+ const common=u=>personalized()?split(u.interests).filter(x=>own.includes(x)):[]
+ const invites=(state.invites||[]).map(i=>{
+  const e=eventBy(i.event),u=people.find(p=>p.id===i.sender)
+  return u?.accepted&&e?btn('detail',esc(u.name)+' зовёт на «'+esc(e.title)+'»','wide',e.id):''
+ }).join('')
+ show('<h2>Друзья и компания</h2>'+invites+(offline?'<p>Демонстрационные профили</p>':'')+'<input id="personSearch" type="search" placeholder="Имя, ник, город или интерес" aria-label="Поиск участников"><div id="circleList"></div>'+btn('circleQuit','Выйти из поиска и удалить связи','wide danger'))
+ const search=$('#personSearch')
+ search.oninput=()=>{
+  const rank=u=>u.accepted?2:u.sender&&u.sender!==me.id?3:u.sender?0:1
+  $('#circleList').innerHTML=people.filter(u=>[u.name,u.city,u.handle,u.interests].join(' ').toLowerCase().includes(search.value.trim().toLowerCase().replace(/^@/,''))).sort((a,b)=>rank(b)-rank(a)||common(b).length-common(a).length).map(u=>`<button class="friendItem" data-do="person" data-id="${u.id}">${avatar(u)}<span>${esc(u.name)} ${esc(u.city)}<small>${u.accepted?'В друзьях':u.sender?u.sender===me.id?'Запрос отправлен':'Хочет дружить':common(u).length?'Общее · '+esc(common(u).join(', ')):esc(u.interests||'Участник')}</small></span></button>`).join('')||'<p>Пока никого. Попробуйте позже.</p>'
+ }
+ search.oninput()
+}
+function person(id){
+ const u=state.people.find(p=>p.id===id)
+ if(!u)return circle()
+ show(`${avatar(u)}<h2>${esc(u.name)}</h2><p>${esc(u.city)} ${u.handle?'@'+esc(u.handle):''}</p><p class="break">${esc(u.bio)}</p><p>${esc(u.interests)}</p>`+
+ (u.accepted?'<p>Вы друзья. В карточке события нажмите «Позвать друга».</p>'+(state.dm?btn('friendChat','Сообщения','primary wide',id):''):u.sender?u.sender===me.id?'<p>Запрос отправлен</p>':btn('acceptFriend','Принять заявку','primary wide',id):btn('befriend','Добавить в друзья','primary wide',id))+
+ (u.accepted||u.sender?btn('dropFriend',u.accepted?'Удалить из друзей':u.sender===me.id?'Отменить заявку':'Отклонить','wide',id):'')+
+ (!offline?btn('ignore','Скрыть участника','wide',id):'')+btn('circle','К списку','wide'))
+}
+async function friendChat(id){
+ const u=state.people.find(p=>p.id===id)
+ if(!u?.accepted||!state.dm)return
+ try{
+  const {messages}=await request('readLetters',{id})
+  show('<h2>'+esc(u.name)+'</h2>'+messages.map(m=>`<div class="threadLine ${m.sender===me.id?'mine':''}"><small>${date(m.stamp,true)}</small>${esc(m.body)}</div>`).join('')+`<form data-form="sendLetter" data-id="${id}"><textarea required name="body" maxlength="1000" aria-label="Сообщение"></textarea>${submit('Отправить')}</form>`+btn('friendChat','Обновить','wide',id)+btn('person','К профилю','wide',id))
+  modal.scrollTop=modal.scrollHeight
+ }catch(e){error(e)}
+}

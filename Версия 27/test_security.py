@@ -72,7 +72,8 @@ class PrivacyTests(unittest.TestCase):
         self.assertTrue(any('Безопасность' in a['body'] for a in self.state(self.user)['alerts']))
         admin=self.administrator()
         uid=self.state(self.user)['me']['id']
-        self.post(admin,'trust',dict(id=uid))
+        self.post(self.user,'applyHost',dict(company='Тест',inn='7707083893',registry='1027700132195'))
+        self.post(admin,'trust',dict(id=uid,checked=True))
         summary=self.state(admin)['safety']
         self.assertEqual(summary['failures'],1)
         self.assertTrue(any(a['action']=='trust' and a['subject']==uid for a in summary['audit']))

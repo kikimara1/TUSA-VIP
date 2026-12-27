@@ -16,7 +16,7 @@ class PulseTests(test_site.unittest.TestCase):
             self.post(self.user,'verify')
         self.post(self.user,'create',dict(self.event,date=server.now()+100000,private=True,lat=55.75,lng=37.6,
             promo='HELLO',vip=price*2,price=price))
-        self.post(self.admin,'approve',dict(id=1))
+        self.post(self.admin,'approve',dict(id=1,checked=True))
         self.post(self.guest,'register',dict(self.payload,email='buyer@example.org'))
         public=self.state(self.guest)['events'][0]
         self.assertIsNone(public['lat'])
@@ -337,7 +337,7 @@ class PulseTests(test_site.unittest.TestCase):
         events=self.state(self.user)['events']
         self.assertEqual(len(events),3)
         self.assertTrue(all(e['rules']=='Правила' and e['approval'] for e in events))
-        self.post(self.administrator(),'approve',dict(id=1))
+        self.post(self.administrator(),'approve',dict(id=1,checked=True))
         self.assertFalse(self.state(self.guest)['events'])
         with patch('server.now',return_value=release+1):
             self.assertEqual(len(self.state(self.guest)['events']),1)
