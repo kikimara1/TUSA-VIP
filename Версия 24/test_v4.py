@@ -16,12 +16,33 @@ class PulseTests(test_site.unittest.TestCase):
             self.post(self.user,'verify')
         self.post(self.user,'create',dict(self.event,date=server.now()+100000,private=True,lat=55.75,lng=37.6,
             promo='HELLO',vip=price*2,price=price))
-        self.post(self.admin,'approve',dict(id=1))
+        self.post(self.admin,'approve',dict(id=1,checked=True))
         self.post(self.guest,'register',dict(self.payload,email='buyer@example.org'))
         public=self.state(self.guest)['events'][0]
         self.assertIsNone(public['lat'])
         self.assertNotIn('promo',public)
         self.assertNotEqual(public['place'],'Лофт')
+
+    def test_meeting_groups(self):
+        self.event['cap']=3
+        self.public_event()
+        other=self.app.test_client()
+        self.post(other,'register',dict(self.payload,email='next@example.org',name='Саша'))
+        for client in (self.guest,other):
+            self.post(client,'join',dict(id=1))
+        def event(client):
+            return self.state(client)['events'][0]
+        self.post(other,'company',dict(id=1,slot=4),400)
+        self.post(other,'company',dict(id=1,slot=2))
+        self.assertNotIn('group',event(self.guest))
+        self.post(self.guest,'company',dict(id=1,slot=1))
+        self.assertEqual(event(self.guest)['group'],['Аня'])
+        self.assertEqual(event(other)['meetCounts'],[1,1,0])
+        self.post(self.guest,'company',dict(id=1,slot=2))
+        self.assertCountEqual(event(other)['group'],['Аня','Саша'])
+        self.post(self.guest,'company',dict(id=1,slot=0))
+        self.assertNotIn('group',event(self.guest))
+        self.assertEqual(event(other)['companions'],1)
 
     def test_guest_pass(self):
         self.public_event()
@@ -257,7 +278,7 @@ class PulseTests(test_site.unittest.TestCase):
 
     def test_reply_and_private_handle(self):
         self.public_event()
-        profile=dict(name='Анна',color='#ffffff',cover=0,handle='Party_12')
+        profile=dict(name='Анна',color='#ffffff',cover=0,handle='Party_12',hidden=False,legalRevision=server.LEGAL_REV)
         self.post(self.user,'profile',profile)
         self.assertEqual(self.state(self.guest)['events'][0]['handle'],'party_12')
         self.post(self.guest,'profile',dict(profile,handle='party_12'),409)
@@ -269,6 +290,21 @@ class PulseTests(test_site.unittest.TestCase):
         mid=send(self.user,body='Во сколько?')[0]['id']
         self.assertEqual(send(self.guest,body='В восемь',reply=mid)[0]['quote'],'Во сколько?')
         self.assertIsNone(send(self.user,op='delete',id=mid)[0]['quote'])
+
+    def test_reminder_mode(self):
+        self.public_event()
+        self.post(self.guest,'reminderMode',dict(muted='yes'),400)
+        self.post(self.guest,'reminderMode',dict(muted=True))
+        self.post(self.guest,'join',dict(id=1))
+        data=self.state(self.guest)
+        self.assertTrue(data['mutedReminders'])
+        self.assertFalse(self.state(self.user)['mutedReminders'])
+        self.assertFalse(any('До начала' in a['body'] for a in data['alerts']))
+        self.post(self.guest,'reminderMode',dict(muted=False))
+        data=self.state(self.guest)
+        self.assertTrue(any('До начала' in a['body'] for a in data['alerts']))
+        self.post(self.guest,'read',dict(id=data['alerts'][0]['id']))
+        self.assertTrue(all(a['seen'] for a in self.state(self.guest)['alerts']))
 
     def test_chat_controls_and_reminder(self):
         self.public_event()
@@ -301,7 +337,7 @@ class PulseTests(test_site.unittest.TestCase):
         events=self.state(self.user)['events']
         self.assertEqual(len(events),3)
         self.assertTrue(all(e['rules']=='Правила' and e['approval'] for e in events))
-        self.post(self.administrator(),'approve',dict(id=1))
+        self.post(self.administrator(),'approve',dict(id=1,checked=True))
         self.assertFalse(self.state(self.guest)['events'])
         with patch('server.now',return_value=release+1):
             self.assertEqual(len(self.state(self.guest)['events']),1)

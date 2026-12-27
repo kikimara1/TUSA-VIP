@@ -485,6 +485,48 @@ dialog p{overflow-wrap:anywhere}
 dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 .nextPass{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;background:linear-gradient(110deg,#253024,#1a1b22);padding:18px;border:1px solid #c0ff5238;border-radius:18px;margin:18px 0}
 .nextPass small{display:block;margin-bottom:6px;color:#cbff83}
+.passCover{position:relative;isolation:isolate;text-align:left;background:#101018;color:white}
+.passCover>div{background:linear-gradient(90deg,#090917e8,transparent),linear-gradient(0deg,#090917de,transparent);padding:22px}
+.passCover b{font-style:italic;letter-spacing:-.06em;font-size:21px}
+.passCover i{font-size:13px;border-radius:6px;padding:3px 6px;background:var(--accent);color:black;letter-spacing:0}
+.ticket .passCover small{display:block;color:white;margin-top:22px}
+.passCover h3{margin:4px 0 0;font-size:26px;letter-spacing:-.04em}
+.ticket .stub,.expandedPass .stub{padding:14px 22px;position:relative;font-size:14px;line-height:1.55}
+.ticket .stub:before,.ticket .stub:after{content:"";position:absolute;bottom:-12px;background:#171820;width:22px;height:22px;border-radius:50%}
+.ticket .stub:before{left:-11px}.ticket .stub:after{right:-11px}
+.expandedPass .ticket{margin-top:0}
+.expandedPass .passQR svg{width:min(34dvh,85%,340px)}
+.expandedPass .passCover>div{padding:16px 52px 16px 20px}
+.expandedPass .passCover small{margin-top:12px}
+.meetOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.meetOptions button{flex-direction:column;padding:12px 0;gap:4px;border:1px solid #fff2;background:#191923}
+.meetOptions small{font-size:12px}
+.meetupBox .meetOptions button.chosenSlot,.meetOptions .chosenSlot small{background:var(--accent);color:#14141b}
+.card .open .why{display:block;color:var(--accent);margin:7px 0}
+.mapLine{display:flex;align-items:center;background:#191922;margin-bottom:8px;padding:6px 12px;border-radius:16px}
+.mapLine .spot{width:38px;height:38px;flex-shrink:0;border-radius:50%;background:var(--accent);color:#101018}
+.mapLine .place{margin:0;padding:12px;background:none;overflow-wrap:anywhere}
+.mapLine:hover{background:#282834}
+.mapCount{margin-bottom:8px}
+.mapLayout>*{min-width:0}
+#dock button{position:relative;min-height:44px;border-radius:14px}
+#dock button.selected{background:#bdff5012}
+#dock .dockCount{position:absolute;top:-3px;left:55%;font-size:11px;color:#0f1018;background:var(--accent);border-radius:20px;min-width:18px;padding:2px 4px}
+@media(max-width:760px){#geo{height:44dvh;min-height:250px}.places{max-height:none}#dock{gap:1px}#dock button{font-size:clamp(10px,2.7vw,12px)}}
+@media(prefers-reduced-motion:no-preference){#dock button,.meetOptions button,.mapLine{transition:background .18s,color .18s,transform .18s}#dock button:active,.meetOptions button:active{transform:scale(.94)}}
+.notice{display:grid;justify-content:stretch;gap:6px;padding:16px 18px;text-align:left;width:100%;margin:12px 0;background:#22232e;color:white;border:1px solid #ffffff12;border-radius:18px;overflow-wrap:anywhere}
+.notice.fresh{background:linear-gradient(110deg,#243129,#22232e);border-color:#baff5433}
+.notice.fresh b:before{content:"";display:inline-block;background:var(--accent);height:8px;width:8px;border-radius:50%;margin-right:8px}
+.notice small{color:#babac7}.notice span{font-weight:400;font-size:14px}
+.inboxTabs{gap:6px;flex-wrap:wrap}.inboxTabs button{font-size:13px;padding:9px 10px}
+#alarmTime{display:block;width:100%;margin:8px 0;background:#252632;color:white;padding:13px;border-radius:12px}
+.rules,.policy details,.safety details{padding:14px 0;border-bottom:1px solid #ffffff20}
+.rules summary,.policy summary,.safety summary{font-weight:650;cursor:pointer;line-height:1.45}
+.rules>summary,.policy .revision,.safety .good{color:var(--accent)}
+.policy p,.safety p{font-size:14px;line-height:1.55;color:#d4d4de;overflow-wrap:anywhere}
+.safetyRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px}
+.safetyRows>div{background:#12131c;border:1px solid #ffffff15;padding:15px;border-radius:16px}
+.safetyRows b{display:block;font-size:17px;margin-top:8px}.safety .attention{color:#ffcb84}
 </style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
@@ -498,7 +540,7 @@ dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 <main><nav></nav>
 <section aria-busy="true" id="page" aria-live="polite">Загружаем афишу…</section>
 </main>
-<footer class="bar"><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
+<footer class="bar"><button class="clear link" data-do="privacyCenter">Данные и правила</button><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
 <dialog><button class="circle close" aria-label="Закрыть" data-do="close">✕</button><div id="content"></div><div class="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="dock"></div>

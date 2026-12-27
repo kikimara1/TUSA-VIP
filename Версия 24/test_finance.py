@@ -104,7 +104,7 @@ class FinanceTests(unittest.TestCase):
 
     def test_legacy_and_pro(self):
         self.buy()
-        with server.sqlite3.connect(self.app.config['DATABASE']) as conn:
+        with server.vault.connect(self.app.config['DATABASE'],self.app.config['DB_KEY']) as conn:
             conn.execute('DELETE FROM rates')
         self.assertEqual(self.summary()['fees'],0)
         self.app.config['PRO_PRICE']=1234
