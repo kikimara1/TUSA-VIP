@@ -71,6 +71,28 @@ async function simulate(action,d){
    l.account.trusted=action==='trust'
    if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
    break
+  case 'supportNew':case 'supportReply':case 'supportOpen':case 'supportClose':{
+   l.cases??=[]
+   if(action==='supportNew')l.cases.unshift({id:l.cases.length+1,topic:d.topic,user:l.me.id,name:l.me.name,event:d.event,messages:[]})
+   const t=d.id?l.cases.find(x=>x.id===d.id):l.cases[0]
+   t.closed=action==='supportClose'
+   t.messages.push({body:d.body||(t.closed?'Обращение закрыто':'Обращение открыто повторно'),stamp:Date.now(),staff:l.me.admin})
+   break
+  }
+  case 'circleJoin':
+   l.discover=true;l.dm=false;l.people=[
+    {name:'Алиса',id:805,accepted:1,city:'Москва',interests:'Хаус, Кино',color:'#fbbbff'},
+    {name:'Миша',id:806,sender:806,city:'Пермь',interests:'Настолки, Квизы',color:'#afffe2'},
+    {name:'Полина',id:807,city:'Москва',interests:'Концерты, Техно',color:'#cfabff'}];break
+  case 'circleQuit':l.discover=false;l.people=[];l.outgoing=[];break
+  case 'befriend':case 'acceptFriend':case 'dropFriend':{
+   const u=l.people.find(x=>x.id===d.id)
+   u.accepted=action==='acceptFriend';u.sender=action==='befriend'?l.me.id:null
+   break
+  }
+  case 'inviteFriend':
+   if((l.outgoing??=[]).some(x=>x.event===d.event&&x.id===d.id))throw Error('Приглашение уже отправлено')
+   l.outgoing.push(d);break
   case 'reset':
    if(d.purpose!=='verify'||demoCode?.id!==l.me.id||demoCode.expires<Date.now()||d.token!==demoCode.value)throw Error('Код неверный или устарел')
    l.me.demoVerified=true
@@ -120,6 +142,7 @@ async function simulate(action,d){
    break
   }
   case 'profile':{
+   if(d.hidden){l.discover=false;l.people=[];l.outgoing=[]}
    l.prefs={frame:d.frame,styles:d.styles}
    l.myHandle=d.handle.toLowerCase()
    if(d.background)l.background=d.background
@@ -131,7 +154,7 @@ async function simulate(action,d){
    if(avatar!==undefined)l.me.photo=avatar
    break
   }
-  case 'resubmit':Object.assign(e,d,{reason:'',status:'pending'});break
+  case 'resubmit':Object.assign(e,d,{remaining:d.cap,reason:'',status:'pending'});break
   case 'create':
    if(d.submission&&l.events.some(x=>x.submission===d.submission))break
    if(l.me.until<=Date.now())throw Error('Включите демоподписку')
