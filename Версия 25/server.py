@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS checks(user INTEGER PRIMARY KEY,company TEXT,inn TEXT
 CREATE UNIQUE INDEX IF NOT EXISTS checked_inn ON checks(inn) WHERE status='approved';
 CREATE TABLE IF NOT EXISTS venue_review(event INTEGER PRIMARY KEY,capacity INTEGER,flags TEXT,accepted INTEGER,reviewer INTEGER);
 CREATE TABLE IF NOT EXISTS cases(id INTEGER PRIMARY KEY,user INTEGER,topic TEXT,event INTEGER,closed INTEGER DEFAULT 0,updated INTEGER);
-CREATE TABLE IF NOT EXISTS replies(id INTEGER PRIMARY KEY,thread INTEGER,staff INTEGER,body TEXT,stamp INTEGER);
-CREATE INDEX IF NOT EXISTS reply_thread ON replies(thread,id);
+CREATE TABLE IF NOT EXISTS support_replies(id INTEGER PRIMARY KEY,thread INTEGER,staff INTEGER,body TEXT,stamp INTEGER);
+CREATE INDEX IF NOT EXISTS reply_thread ON support_replies(thread,id);
 CREATE TABLE IF NOT EXISTS sale_terms(sale TEXT PRIMARY KEY REFERENCES orders(id), revision TEXT,stamp INTEGER);
 CREATE TABLE IF NOT EXISTS acceptances(
  user INTEGER REFERENCES users(id),revision TEXT,kind TEXT,stamp INTEGER,
@@ -418,6 +418,8 @@ def create_app(options=None):
 
     with app.app_context():
         g.app_db = cfg['DATABASE']
+        if any(col[1]=='thread' for col in db().execute('PRAGMA table_info(replies)')):
+            db().execute('ALTER TABLE replies RENAME TO support_replies')
         db().executescript(SCHEMA+finance.SCHEMA)
         if cfg['DEMO']:
             seed()
@@ -862,7 +864,7 @@ def create_app(options=None):
             result['cases']=rows("""SELECT c.*,u.name FROM cases c JOIN users u ON u.id=c.user WHERE c.user=? OR ?
                 ORDER BY c.closed,c.updated DESC""",(uid,admin))
             for item in result['cases']:
-                item['messages']=rows('SELECT staff,body,stamp FROM replies WHERE thread=? ORDER BY id',(item['id'],))
+                item['messages']=rows('SELECT staff,body,stamp FROM support_replies WHERE thread=? ORDER BY id',(item['id'],))
         return result
 
     @app.get('/api/finance')
@@ -947,7 +949,7 @@ def create_app(options=None):
                     AND (e.owner=? OR EXISTS(SELECT 1 FROM bookings WHERE event=e.id AND user=?))""",(now(),uid,uid)) or one(
                     "SELECT 1 FROM orders WHERE user=? AND (status='pending' OR refund=1)",(uid,)):
                     abort(409,'Сначала завершите события, билеты, платежи и возвраты. Администратор удаляется отдельно.')
-                db().execute('DELETE FROM replies WHERE thread IN (SELECT id FROM cases WHERE user=?)',(uid,))
+                db().execute('DELETE FROM support_replies WHERE thread IN (SELECT id FROM cases WHERE user=?)',(uid,))
                 db().execute('DELETE FROM cases WHERE user=?',(uid,))
                 for table in ('checks','muted_reminders','telegram','mailcodes','preferences','handles','backgrounds','devices','chat','community','follows','alerts','applicants','helpers','presence','queue','enrollment'):
                     db().execute(f'DELETE FROM {table} WHERE user=?',(uid,))
@@ -1176,7 +1178,7 @@ def create_app(options=None):
             if not case: abort(404)
             if bool(case['closed'])!=(action=='supportOpen'): abort(409,'Статус изменился. Обновите обращение')
             body={'supportClose':'Обращение закрыто','supportOpen':'Обращение открыто повторно'}.get(action) or field(d,'body',1500)
-            db().execute('INSERT INTO replies(thread,staff,body,stamp) VALUES(?,?,?,?)',(tid,me['admin'],body,now()))
+            db().execute('INSERT INTO support_replies(thread,staff,body,stamp) VALUES(?,?,?,?)',(tid,me['admin'],body,now()))
             db().execute('UPDATE cases SET closed=?,updated=? WHERE id=?',(action=='supportClose',now(),tid))
             if me['admin']:
                 db().execute('INSERT INTO alerts(user,event,body) VALUES(?,0,?)',(case['user'],f'Поддержка · обращение №{tid}'))
