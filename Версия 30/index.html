@@ -528,6 +528,91 @@ dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 .safetyRows>div{background:#12131c;border:1px solid #ffffff15;padding:15px;border-radius:16px}
 .safetyRows b{display:block;font-size:17px;margin-top:8px}.safety .attention{color:#ffcb84}
 .threadLine{padding:14px 18px;margin:9px 10% 9px 0;background:#262531;border-radius:16px 16px 16px 3px;white-space:pre-wrap;overflow-wrap:anywhere}.threadLine.mine{margin:9px 0 9px 10%;background:#293721;border-radius:16px 16px 3px 16px}.threadLine small{display:block;color:#ceced8;margin-bottom:6px}
+.friendItem{display:flex;width:100%;text-align:left;justify-content:flex-start;gap:14px;margin-top:8px;white-space:normal;height:auto;padding:14px;min-height:64px}.friendItem small{display:block;color:#b8bdc9;margin-top:4px}.friendItem span{overflow-wrap:anywhere}.friendItem .avatar{flex-shrink:0}
+
+.frame .heroLike{position:relative;z-index:3;display:grid;place-items:center}
+.frame .heroLike[aria-pressed=true] svg{fill:var(--accent);color:var(--accent)}
+.frame>.bar .row{gap:7px;flex-wrap:wrap}
+.frame .bottom{padding-bottom:8px}
+.frame h1,.frame h2{font-weight:850;letter-spacing:-.055em;text-wrap:balance}
+.frame .posterMeta,.posterMeta span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.frame .posterMeta{column-gap:18px;color:#faf9ff;font-weight:500;line-height:1.35}
+.posterMeta svg{color:var(--accent);width:17px;height:17px;flex-shrink:0}
+.frame:after,.frame:nth-child(2):after{background:linear-gradient(0deg,#07070ef2,transparent 77%),linear-gradient(67deg,#0903167d,transparent 80%)}
+.progressDots{position:absolute;bottom:14px;left:32px;right:32px;display:flex;gap:4px;pointer-events:none}
+.progressDots i{height:3px;border-radius:4px;background:#ffffff30;flex:1}
+.progressDots .lit{background:var(--accent);box-shadow:0 0 12px #beff6066}
+.datePick{margin:0;display:flex;position:relative;align-items:center;gap:7px;background:#ffffff0b;border:1px solid #ffffff1a;border-radius:22px;padding:10px 15px;font-size:14px;color:#fff;cursor:pointer}
+.datePick:focus-within{outline:2px solid var(--accent)}
+.datePick svg{width:18px;color:var(--accent)}
+.datePick #exact{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;min-width:0}
+.tools .filterToggle{display:none}
+.profileLinks,.palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.profileLinks button{display:grid;text-align:left;justify-content:start;grid-template-columns:30px 1fr;border:1px solid #ffffff16;background:linear-gradient(110deg,#20212c,#171821);padding:17px;border-radius:18px;gap:4px}
+.profileLinks button:hover{border-color:var(--accent)}
+.profileLinks svg{color:var(--accent)}
+.profileLinks b{font-size:23px}
+.profileLinks small{grid-column:span 2;color:#dbdbe6}
+.taste{display:flex;gap:6px;flex-wrap:wrap}
+.taste span{padding:7px 12px;font-size:13px;border:1px solid #ffffff29;background:#14141eaa;border-radius:24px;overflow-wrap:anywhere}
+.ticket[data-skin=lilac]{--accent:#c9b3ff}
+.ticket[data-skin=ice]{--accent:#91ecff}
+.ticket .passCover>div{border-left:6px solid var(--accent)}
+.ticket .stub{background:var(--accent)}
+.palette{gap:5px}
+.palette button{padding:11px 2px;font-size:13px;gap:6px;border:1px solid transparent}
+.palette i{border-radius:50%;width:11px;height:11px}
+.palette [aria-pressed=true]{border-color:#fffd}
+@media(max-width:760px){
+ .frame{min-height:316px;padding:17px}
+ .frame h1,.frame h2{font-size:clamp(34px,10.6vw,48px)}
+ .frame .posterMeta{font-size:13px;gap:6px;margin-bottom:16px;align-items:flex-start;flex-direction:column}
+ .frame .bottom{margin-top:54px;padding-bottom:12px}
+ .frame .circle{width:38px;height:38px}
+ .progressDots{left:18px;right:18px;bottom:12px}
+ .tools>select,.tools #period{display:none}
+ .tools .filterToggle{display:inline-flex;gap:7px;background:#22232f}
+ .tools button{min-height:42px}
+ .datePick{padding:9px 12px;font-size:12px}
+ .title h2{font-size:clamp(20px,5.7vw,25px)}
+ .days button,.modes button{min-height:42px}
+ .profileLinks{gap:7px}.profileLinks button{padding:12px 9px;border-radius:14px}
+ .profile .actions button{font-size:13px}
+ dialog{max-height:94dvh}
+ #dock{padding-bottom:max(6px,env(safe-area-inset-bottom));backdrop-filter:blur(20px);background:#10111cf0}
+}
+@media(max-width:365px){.frame .cta{font-size:13px;padding:12px}.frame .circle{width:34px;height:34px}.profileLinks small{font-size:11px}.datePick{font-size:11px;padding:9px}.frame .cta svg{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes revealPoster{from{transform:scale(1.05);opacity:.65}}
+ @keyframes enterCard{from{transform:translateY(9px);opacity:.45}}
+ .frame .photo,.frame .posterFile{animation:revealPoster .55s ease-out}
+ .card,.profileLinks button,.threadLine:last-child,.ticket{animation:enterCard .28s ease-out}
+ .frame .heroLike:active,.palette button:active{transform:scale(.94)}
+ dialog[open]::backdrop{animation:appear .18s ease-out}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#personSearch{width:100%}.friendItem .avatar{color:#12141d}.profileLinks button{border-color:#ffffff20!important}.threadLine small{font-size:12px}.threadLine+.actions{margin-top:8px}
+.palette+button.wide+small{display:block;margin:10px 0;line-height:1.45}
+
+.roomLine{display:flex;gap:12px;align-items:center;justify-content:center;padding:4px 8px;flex-wrap:wrap}
+.roomLine button{background:#ffffff14;border-radius:30px;font-size:12px;padding:6px 12px;color:var(--accent)}
+.shareCard{border-radius:22px;overflow:hidden;background:#21212d;margin:20px 0}
+.shareCard .art{border-radius:0;margin:0;aspect-ratio:2}
+.shareCard h3{margin:0 0 8px;font-size:23px}
+.shareCard p{margin:4px 0;color:#d9d9e7;font-size:15px}
+.shareBody{padding:18px;overflow-wrap:anywhere}
+.shareBody b{display:block;color:var(--accent);margin-bottom:10px;font-size:14px}
+.shareControls{display:flex;gap:6px;margin:14px 0}
+.shareControls input{min-width:0;flex:1;background:#0e1016;font-size:14px}
+.shareControls button{flex:none;padding:12px}
+.shareQR{display:flex;align-items:center;flex-direction:column;text-align:center;padding:12px 0}
+.shareQR strong{font-size:25px;letter-spacing:.2em;color:var(--accent)}
+.shareQR .passQR{width:218px;background:#fff;border-radius:16px;overflow:hidden;margin:12px auto}
+.shareQR .passQR svg{display:block;width:100%;height:auto}
+.shareQR small{max-width:290px;line-height:1.5}
+.shareEvent{border:1px solid #ffffff26}
+@media(max-width:480px){.roomLine{gap:5px}.roomLine button{font-size:11px;padding:7px}.shareControls button{font-size:13px}}
+
 </style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
