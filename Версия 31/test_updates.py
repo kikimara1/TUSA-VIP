@@ -70,3 +70,61 @@ class Updates(unittest.TestCase):
         self.assertEqual(self.summary()['retained'],29100)
         self.assertEqual(self.summary()['balance'],0)
         self.assertIn('210,00',self.user.get('/api/finance.csv').get_data(as_text=True))
+
+    def test_circle(self):
+        self.public_event()
+        self.post(self.user,'circleJoin',expected=403)
+        for c in [self.user,self.guest]:
+            self.post(c,'profile',dict(name='Ира',color='#123456',cover=0,hidden=False,legalRevision='22.1',interests='Кино'))
+            self.post(c,'circleJoin')
+        friend=self.state(self.user)['people'][0]
+        self.assertNotIn('email',friend)
+        other=dict(id=friend['id'],body='тест')
+        own=dict(id=self.state(self.user)['me']['id'])
+        self.post(self.user,'befriend',other)
+        self.post(self.user,'acceptFriend',other,409)
+        self.post(self.guest,'acceptFriend',own)
+        self.post(self.user,'inviteFriend',dict(other,event=1))
+        self.assertEqual(self.state(self.guest)['invites'][0]['event'],1)
+        self.post(self.user,'sendLetter',other,403)
+        self.app.config['DM']=True
+        self.post(self.user,'sendLetter',other)
+        self.assertEqual(self.post(self.guest,'readLetters',own)['messages'][0]['body'],'тест')
+        self.post(self.guest,'ignore',own)
+        self.post(self.user,'sendLetter',other,403)
+        self.assertFalse(self.state(self.guest)['people'])
+
+    def test_support_upgrade(self):
+        import server
+        path=self.app.config['DATABASE']
+        self.post(self.user,'supportNew',dict(topic='Вопрос',body='Сохранить'))
+        conn=server.vault.connect(path,self.app.config['DB_KEY'])
+        conn.executescript('DROP TABLE replies; ALTER TABLE support_replies RENAME TO replies;')
+        conn.close()
+        upgraded=server.create_app(dict(DATABASE=path,DEMO=False,TESTING=True,TEST_SHOP=True))
+        client=upgraded.test_client()
+        self.post(client,'login',self.payload)
+        self.assertEqual(self.state(client)['cases'][0]['messages'][0]['body'],'Сохранить')
+
+    def test_receipt_owner(self):
+        from unittest.mock import patch
+        self.app.config.update(RECEIPTS=True,VAT=1)
+        self.buy()
+        receipt=dict(order=self.state(self.guest)['orders'][0]['id'])
+        self.post(self.user,'receiptCheck',receipt,404)
+        with patch('server.gateway',return_value=dict(self.payload_paid,receipt_registration='succeeded')):
+            self.post(self.guest,'receiptCheck',receipt)
+        self.assertEqual(self.state(self.guest)['orders'][0]['receipt'],'succeeded')
+
+    def test_partial_cancel_and_reauth(self):
+        from unittest.mock import patch
+        self.buy()
+        self.post(self.guest,'refund',dict(id=1,amount=250,partial=True))
+        self.post(self.user,'cancel',dict(id=1))
+        item=self.state(self.admin)['refunds'][0]
+        self.assertEqual(item['amount'],501)
+        self.app.config['LIVE']=True
+        with patch('server.gateway') as gateway:
+            self.post(self.admin,'refundSend',dict(order=item['id']),403)
+            self.post(self.admin,'refundSend',dict(order=item['id'],password='wrong'),403)
+            gateway.assert_not_called()
