@@ -22,6 +22,11 @@ WHEN old.status!=new.status BEGIN
 END;
 CREATE UNIQUE INDEX IF NOT EXISTS active_transfer ON transfers(owner)
     WHERE status IN ('requested','processing');
+CREATE TABLE IF NOT EXISTS partial_returns(sale TEXT PRIMARY KEY REFERENCES orders(id),rub INTEGER CHECK(rub>0));
+CREATE TABLE IF NOT EXISTS fiscal(sale TEXT PRIMARY KEY REFERENCES orders(id),mail TEXT,vat INTEGER,payment TEXT DEFAULT 'pending',refund TEXT);
+CREATE TRIGGER IF NOT EXISTS reset_partial AFTER UPDATE OF status ON events WHEN new.status='canceled' BEGIN
+ DELETE FROM partial_returns WHERE sale IN (SELECT id FROM orders WHERE event=new.id AND status='paid') AND sale NOT IN (SELECT sale FROM refund_jobs);
+END;
 CREATE TABLE IF NOT EXISTS refund_jobs(
     sale TEXT PRIMARY KEY REFERENCES orders(id), token TEXT UNIQUE, created INTEGER, remote TEXT UNIQUE);
 CREATE INDEX IF NOT EXISTS sales_by_event ON orders(event,status);
@@ -45,7 +50,8 @@ def statement(conn, owner, stamp):
     events = conn.execute("""
         SELECT event,title,date,count(*) AS sold,
           sum(gross) AS gross,
-          sum(CASE WHEN status='refunded' THEN gross ELSE 0 END) AS returned,
+          sum(CASE WHEN status='refunded' THEN coalesce((SELECT rub*100 FROM partial_returns WHERE sale=id),gross) ELSE 0 END) AS returned,
+          sum(CASE WHEN status='refunded' THEN gross-coalesce((SELECT rub*100 FROM partial_returns WHERE sale=id),gross) ELSE 0 END) AS retained,
           sum(CASE WHEN status='paid' AND refund=1 THEN gross ELSE 0 END) AS reviewing,
           sum(CASE WHEN status='paid' AND refund!=1 THEN fee ELSE 0 END) AS fees,
           sum(CASE WHEN status='paid' AND refund!=1 AND event_status='approved'
@@ -56,7 +62,7 @@ def statement(conn, owner, stamp):
         'SELECT id,amount,status,created,updated,reason,reference FROM transfers WHERE owner=? ORDER BY id DESC',
         (owner,))]
     totals = {key: sum(row[key] for row in events)
-              for key in ('sold','gross','returned','reviewing','fees','released')}
+              for key in ('sold','gross','returned','retained','reviewing','fees','released')}
     totals['net'] = totals['gross']-totals['returned']-totals['reviewing']-totals['fees']
     totals['held'] = totals['net']-totals['released']
     totals['sent'] = sum(t['amount'] for t in history if t['status']=='sent')
@@ -118,6 +124,20 @@ def payout(conn, user, action, data, stamp):
     return {}
 
 
+def attach_receipt(conn, order, payload):
+    item=conn.execute('SELECT * FROM fiscal WHERE sale=?',(order['id'],)).fetchone()
+    if item:
+        payload['receipt']=dict(customer=dict(email=item['mail']),items=[dict(
+            description='Билет на событие №'+str(order['event']) if order['event'] else 'Подписка TUSA '+order['tier'],
+            quantity='1.00',amount=payload['amount'],vat_code=item['vat'],payment_mode='full_payment',payment_subject='service')])
+    return payload
+
+
+def expected_return(conn,order):
+    part=conn.execute('SELECT rub FROM partial_returns WHERE sale=?',(order['id'],)).fetchone()
+    return part[0] if part else order['amount']
+
+
 def mark_returned(conn, order):
     changed=conn.execute("""UPDATE orders SET status='refunded',refund=0 WHERE id=? AND status='paid'""",
                          (order['id'],)).rowcount
@@ -137,8 +157,8 @@ def check_return(conn, order, cfg, gateway):
     amount=payment.get('refunded_amount')
     if (payment.get('id')!=order['remote'] or payment.get('test',cfg['TEST_SHOP']) is not cfg['TEST_SHOP']
             or not isinstance(amount,dict) or amount.get('currency')!='RUB'
-            or amount.get('value')!=f"{order['amount']}.00"):
-        abort(409,'ЮKassa пока не подтвердила полный возврат')
+            or amount.get('value')!=f"{expected_return(conn,order)}.00"):
+        abort(409,'ЮKassa пока не подтвердила сумму возврата')
     return mark_returned(conn,order)
 
 
@@ -152,6 +172,7 @@ def refund(conn, oid, action, cfg, gateway, stamp):
     if action=='refundDeny':
         if job or order['event_status']=='canceled':
             abort(409,'Отказ недоступен для этой заявки')
+        conn.execute('DELETE FROM partial_returns WHERE sale=?',(oid,))
         conn.execute('UPDATE orders SET refund=2 WHERE id=?',(oid,))
         conn.execute("INSERT INTO alerts(user,event,body) VALUES(?,?,'Возврат отклонён')",
                      (order['user'],order['event']))
@@ -165,14 +186,14 @@ def refund(conn, oid, action, cfg, gateway, stamp):
                      (oid,secrets.token_hex(16),stamp))
         job=conn.execute('SELECT * FROM refund_jobs WHERE sale=?',(oid,)).fetchone()
     conn.commit()
-    amount={'currency':'RUB','value':f"{order['amount']}.00"}
+    amount={'currency':'RUB','value':f"{expected_return(conn,order)}.00"}
     if job['remote']:
         response=gateway(cfg,'GET','/'+job['remote'],resource='refunds')
     elif stamp-job['created']>=DAY:
         abort(409,'Проверьте операцию в кабинете ЮKassa. После суток повторная отправка заблокирована.')
     else:
         response=gateway(cfg,'POST',resource='refunds',headers={'Idempotence-Key':job['token']},
-                         json={'payment_id':order['remote'],'amount':amount})
+                         json=attach_receipt(conn,order,{'payment_id':order['remote'],'amount':amount}))
     rid=response.get('id')
     if (not isinstance(rid,str) or not re.fullmatch(r'[\w-]{1,80}',rid)
             or job['remote'] and job['remote']!=rid
@@ -183,6 +204,7 @@ def refund(conn, oid, action, cfg, gateway, stamp):
         conn.execute('DELETE FROM refund_jobs WHERE sale=? AND token=?',(oid,job['token']))
         conn.commit()
         return {'message':'ЮKassa отменила операцию. Заявка осталась открытой.'}
+    conn.execute('UPDATE fiscal SET refund=? WHERE sale=?',(response.get('receipt_registration','pending'),oid))
     conn.execute('UPDATE refund_jobs SET remote=? WHERE sale=? AND token=?',(rid,oid,job['token']))
     if response['status']=='succeeded':
         return mark_returned(conn,order)
@@ -193,7 +215,7 @@ def refund(conn, oid, action, cfg, gateway, stamp):
 def csv_report(conn, owner, stamp):
     output=io.StringIO()
     writer=csv.writer(output,delimiter=';')
-    writer.writerow(['Событие','Название','Дата оплаты UTC','Тариф','Статус','Сумма ₽','Ставка %','Комиссия ₽','Начислено ₽'])
+    writer.writerow(['Событие','Название','Дата оплаты UTC','Тариф','Статус','Сумма ₽','Ставка %','Комиссия ₽','Начислено ₽','Возвращено ₽','Удержано до сверки ₽'])
     statuses={'paid':'Оплачено','refunded':'Возвращено','review':'Возврат на проверке'}
     def decimal(value):
         return f'{value//100},{value%100:02}'
@@ -201,11 +223,13 @@ def csv_report(conn, owner, stamp):
         status='review' if sale['refund']==1 else sale['status']
         fee=sale['fee'] if status=='paid' else 0
         net=sale['gross']-fee if status=='paid' else 0
+        returned=expected_return(conn,dict(sale,amount=sale['gross']//100))*100 if status=='refunded' else 0
+        retained=sale['gross']-returned if status=='refunded' else 0
         title=sale['title']
         if title.lstrip().startswith(('=','+','-','@')):
             title="'"+title
         paid=datetime.fromtimestamp(sale['paid_at']/1000,timezone.utc).strftime('%Y-%m-%d %H:%M')
         writer.writerow([sale['event'],title,paid,sale['tier'],statuses[status],decimal(sale['gross']),
-                         decimal(sale['bps']),decimal(fee),decimal(net)])
+                         decimal(sale['bps']),decimal(fee),decimal(net),decimal(returned),decimal(retained)])
     return Response('\ufeff'+output.getvalue(),content_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition':f'attachment; filename="tusa-sales-{stamp}.csv"'})

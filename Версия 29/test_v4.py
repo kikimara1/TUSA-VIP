@@ -165,7 +165,8 @@ class PulseTests(test_site.unittest.TestCase):
         self.post(self.guest,'join',key)
         self.post(self.user,'editLive',dict(self.event,id=1,title='Концерт'))
         self.assertNotEqual(self.state(self.guest)['events'][0]['title'],'Концерт')
-        self.post(self.admin,'publishEdit',key)
+        self.post(self.admin,'publishEdit',key,400)
+        self.post(self.admin,'publishEdit',dict(key,checked=True))
         self.assertEqual(self.state(self.guest)['events'][0]['title'],'Концерт')
         def send(**d):
             return self.guest.post('/chat/1',json=d,headers={'X-Tusa':'2'}).get_json()['items'][0]
