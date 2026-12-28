@@ -68,6 +68,7 @@ class Updates(unittest.TestCase):
             self.assertEqual(api.call_args.kwargs['json']['receipt']['items'][0]['amount'],result['amount'])
         self.assertEqual(self.summary()['returned'],21000)
         self.assertEqual(self.summary()['retained'],29100)
+        self.assertEqual(self.state(self.user)['events'][0]['income'],291)
         self.assertEqual(self.summary()['balance'],0)
         self.assertIn('210,00',self.user.get('/api/finance.csv').get_data(as_text=True))
 
@@ -105,3 +106,26 @@ class Updates(unittest.TestCase):
         client=upgraded.test_client()
         self.post(client,'login',self.payload)
         self.assertEqual(self.state(client)['cases'][0]['messages'][0]['body'],'Сохранить')
+
+    def test_receipt_owner(self):
+        from unittest.mock import patch
+        self.app.config.update(RECEIPTS=True,VAT=1)
+        self.buy()
+        receipt=dict(order=self.state(self.guest)['orders'][0]['id'])
+        self.post(self.user,'receiptCheck',receipt,404)
+        with patch('server.gateway',return_value=dict(self.payload_paid,receipt_registration='succeeded')):
+            self.post(self.guest,'receiptCheck',receipt)
+        self.assertEqual(self.state(self.guest)['orders'][0]['receipt'],'succeeded')
+
+    def test_partial_cancel_and_reauth(self):
+        from unittest.mock import patch
+        self.buy()
+        self.post(self.guest,'refund',dict(id=1,amount=250,partial=True))
+        self.post(self.user,'cancel',dict(id=1))
+        item=self.state(self.admin)['refunds'][0]
+        self.assertEqual(item['amount'],501)
+        self.app.config['LIVE']=True
+        with patch('server.gateway') as gateway:
+            self.post(self.admin,'refundSend',dict(order=item['id']),403)
+            self.post(self.admin,'refundSend',dict(order=item['id'],password='wrong'),403)
+            gateway.assert_not_called()

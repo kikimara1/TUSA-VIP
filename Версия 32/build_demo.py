@@ -24,6 +24,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ('leaflet','qrcode','jsQR'):
         js=Path('assets/'+name+'.js').read_text().replace('</script>',r'<\/script>')
         html=html.replace('<script src="assets/'+name+'.js"></script>', '<script>'+js+'\n</script>')
+    for file in Path('assets').glob('*.woff2'):
+        font=base64.b64encode(file.read_bytes()).decode()
+        html=html.replace('url('+file.as_posix()+')','url(data:font/woff2;base64,'+font+')')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v27.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v32.html').write_text(html,encoding='utf8')

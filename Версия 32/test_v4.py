@@ -165,7 +165,8 @@ class PulseTests(test_site.unittest.TestCase):
         self.post(self.guest,'join',key)
         self.post(self.user,'editLive',dict(self.event,id=1,title='Концерт'))
         self.assertNotEqual(self.state(self.guest)['events'][0]['title'],'Концерт')
-        self.post(self.admin,'publishEdit',key)
+        self.post(self.admin,'publishEdit',key,400)
+        self.post(self.admin,'publishEdit',dict(key,checked=True))
         self.assertEqual(self.state(self.guest)['events'][0]['title'],'Концерт')
         def send(**d):
             return self.guest.post('/chat/1',json=d,headers={'X-Tusa':'2'}).get_json()['items'][0]
@@ -369,3 +370,45 @@ class PulseTests(test_site.unittest.TestCase):
         self.post(other,'login',self.payload)
         self.post(self.user,'revokeDevice',dict(id=self.state(other)['devices'][0]['id']))
         self.assertIsNone(self.state(other)['me'])
+
+    def test_promo_rotation_and_settlement(self):
+        self.public_event(501)
+        def rotate(client,value,status=200):
+            self.post(client,'setPromo',dict(id=1,promo=value),status)
+        rotate(self.guest,'NEW',403)
+        rotate(self.user,'BAD CODE',400)
+        rotate(self.user,'лето_26')
+        self.assertEqual(self.state(self.user)['events'][0]['promo'],'ЛЕТО_26')
+        self.post(self.guest,'pay',dict(event=1,promo='HELLO'),400)
+        order=dict(event=1,tier='Standard',promo='лето_26')
+        with patch('server.gateway',return_value=dict(test=True,id='ticket',confirmation={'confirmation_url':'https://example.org/pay'})) as create:
+            link=self.post(self.guest,'pay',order)
+            payment=dict(create.call_args.kwargs['json'],id='ticket',test=True,status='succeeded',paid=True)
+            self.assertEqual(payment['amount']['value'],'450.00')
+            rotate(self.user,'')
+            self.assertEqual(self.post(self.guest,'pay',order),link)
+            self.post(self.guest,'pay',dict(order,promo=''),409)
+            self.assertEqual(create.call_count,1)
+        self.assertEqual(self.state(self.user)['events'][0]['breakdown'],[])
+        with patch('server.gateway',return_value=payment):
+            for _ in range(2):
+                self.post(self.guest,'verify',dict(event=1))
+        event=self.state(self.user)['events'][0]
+        self.assertEqual(event['tickets'],1)
+        self.assertEqual(event['breakdown'],[dict(tier='Standard',sold=1,gross=450,returned=0,discounted=1,savings=51)])
+        public=self.state(self.guest)['events'][0]
+        self.assertFalse({'promo','breakdown','income'} & set(public))
+        self.assertEqual(self.guest.get('/chat/1').status_code,200)
+
+    def test_pin_permissions_and_removed_message(self):
+        self.public_event()
+        self.post(self.user,'setPromo',dict(id=1,promo='FREE'),409)
+        self.post(self.guest,'join',dict(id=1))
+        def send(client,**d):
+            return client.post('/chat/1',json=d,headers={'X-Tusa':'2'})
+        mid=send(self.guest,body='Сбор у входа').get_json()['items'][0]['id']
+        send(self.user,id=mid,op='pin')
+        self.assertEqual(send(self.guest,id=mid,op='unpin').status_code,403)
+        self.assertEqual(send(self.user,id=mid+10,op='pin').status_code,404)
+        self.assertTrue(self.guest.get('/chat/1').get_json()['items'][0]['pinned'])
+        self.assertFalse(send(self.user,id=mid,op='unpin').get_json()['items'][0]['pinned'])

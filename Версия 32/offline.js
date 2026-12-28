@@ -73,7 +73,7 @@ async function simulate(action,d){
    break
   case 'supportNew':case 'supportReply':case 'supportOpen':case 'supportClose':{
    l.cases??=[]
-   if(action==='supportNew')l.cases.unshift({id:Date.now(),topic:d.topic,user:l.me.id,name:l.me.name,event:d.event,messages:[]})
+   if(action==='supportNew')l.cases.unshift({id:l.cases.length+1,topic:d.topic,user:l.me.id,name:l.me.name,event:d.event,messages:[]})
    const t=d.id?l.cases.find(x=>x.id===d.id):l.cases[0]
    t.closed=action==='supportClose'
    t.messages.push({body:d.body||(t.closed?'Обращение закрыто':'Обращение открыто повторно'),stamp:Date.now(),staff:l.me.admin})
@@ -154,12 +154,17 @@ async function simulate(action,d){
    if(avatar!==undefined)l.me.photo=avatar
    break
   }
-  case 'resubmit':Object.assign(e,d,{reason:'',status:'pending'});break
+  case 'resubmit':Object.assign(e,d,{remaining:d.cap,reason:'',status:'pending'});break
   case 'create':
    if(d.submission&&l.events.some(x=>x.submission===d.submission))break
    if(l.me.until<=Date.now())throw Error('Включите демоподписку')
    const first=Date.now()
    for(let week=0;week<(d.weeks||1);week++)l.events.unshift({...d,date:d.date+week*604800000,id:first+week,owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
+   break
+  case 'setPromo':
+   if(!e||e.owner!==l.me.id||!e.price||e.status!=='approved'||e.date<=Date.now())throw Error('Промокод недоступен')
+   if(d.promo&&!/^[А-ЯЁA-Z0-9_-]{1,32}$/.test(d.promo))throw Error('Используйте буквы, цифры, дефис или подчёркивание')
+   e.promo=d.promo
    break
   case 'demoBuy':
    if(!e.remaining||e.joined)throw Error('Нет мест или билет уже получен')
