@@ -65,7 +65,7 @@ def check(conn):
         raise ValueError('Нарушены связи в базе')
     required={'users','events','orders','bookings','devices','chat'}
     if not required.issubset({r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}):
-        raise ValueError('Ожидается база TUSA v21 или v22')
+        raise ValueError('Ожидается совместимая база TUSA с таблицами пользователей, событий, билетов и чатов')
 
 
 def snapshot(source, target, key, *, migrate=False, restore=False):

@@ -343,7 +343,7 @@ nav button[data-do=create],.primary{font-weight:700}
 [data-look=Neon] nav [data-do=create],[data-look=Neon] .frame .cta,[data-look=Neon] .primary{box-shadow:none}
 [data-look=Neon] .hero{grid-template-columns:1.75fr 1fr;gap:14px}
 .frame{border-radius:24px;padding:30px;min-height:clamp(300px,27vw,400px)}
-.frame .photo.meetup:before,.photo.meetup:before{left:50%;width:max(100cqw,150cqh);height:max(100cqh,66.667cqw);background-image:url(assets/meetups.png);background-size:201% 201%}
+.frame .photo.meetup:before,.photo.meetup:before{left:50%;width:max(100cqw,150cqh);height:max(100cqh,66.667cqw);background-image:url(assets/meetups.webp);background-size:201% 201%}
 .frame:after,.frame:nth-child(2):after{background:linear-gradient(0deg,#07070dee 0%,#09081170 45%,transparent 80%),linear-gradient(105deg,#10092942,transparent 70%)}
 .frame h1,.frame h2{letter-spacing:-.05em;text-shadow:0 1px 18px #0005}
 .frame h1{font-size:clamp(42px,4.7vw,74px)}
@@ -613,22 +613,354 @@ dialog [name=token]{letter-spacing:5px;font-size:20px;text-align:center}
 .shareEvent{border:1px solid #ffffff26}
 @media(max-width:480px){.roomLine{gap:5px}.roomLine button{font-size:11px;padding:7px}.shareControls button{font-size:13px}}
 
-</style>
+/* Pulse 31 */
+@font-face{font-family:manrope;font-weight:200 800;font-display:swap;src:url(assets/manrope-latin-wght-normal.woff2) format('woff2');}
+@font-face{font-family:manrope;font-weight:200 800;font-display:swap;src:url(assets/manrope-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0400-052F;}
+@font-face{font-family:oswald;font-weight:200 700;font-display:swap;src:url(assets/oswald-latin-wght-normal.woff2) format('woff2');}
+@font-face{font-family:oswald;font-weight:200 700;font-display:swap;src:url(assets/oswald-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0400-052F;}
+body[data-look=Neon]{--accent:#bbff4d;--light:#1b1b22;--muted:#aaaab6;background:#0d0d11;font-family:Manrope,Arial,sans-serif;font-weight:500;letter-spacing:-.02em}
+#sky{background:radial-gradient(ellipse 75% 55% at 20% 5%,#281b413d,transparent)}
+button,select{letter-spacing:-.02em;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline-color:var(--accent)}
+header,main,footer{width:min(1280px,91%)}
+header{gap:24px;padding:21px 0 11px;flex-wrap:nowrap}
+header .logo,header .logo:hover{font:italic 1000 35px/.95 Arial;letter-spacing:-2.6px;gap:3px}
+header .logo svg{width:33px;height:33px;transform:rotate(-8deg)}
+header .logo b{border-radius:7px;letter-spacing:-.04em;font-size:13px;font-weight:900;padding:4px 6px}
+header .search,header #account{height:45px;border-radius:14px;background:#ffffff09;border:1px solid #ffffff15}
+header .search{min-width:100px;padding:0 16px}
+.search #query{font-weight:500;font-size:14px;padding:10px 0;letter-spacing:-.015em}
+#query::placeholder{color:#9999a8}
+header .city{gap:6px;white-space:nowrap}
+header .city select{font-size:14px;max-width:142px}
+#pin svg{height:19px;width:19px}
+header .newShow{border-radius:14px;height:45px;gap:9px;padding:0 20px;font-size:14px;font-weight:800;white-space:nowrap}
+.newShow span{font-size:22px;font-weight:500;margin-top:-3px}
+header #account{font-size:14px}
+#account .avatar{width:32px;height:32px}
+main nav{gap:30px;border:0;padding:0;margin:0 0 16px;flex-wrap:nowrap;justify-content:start}
+nav button,nav button:hover{gap:8px;font-size:14px;padding:8px 0;min-height:40px;color:#c6c6d0;flex-shrink:0}
+nav button svg{width:17px!important;height:17px!important}
+nav .plus{color:#d2acff;margin-left:auto}
+nav .mobileNew{display:none}
+footer #offline{background:none;color:#b5b4c1}
+body[data-look=Neon] .hero{margin:0;display:block;position:relative;overflow:visible}
+.hero .frame{border-radius:26px;padding:36px 4%;min-height:clamp(335px,27.2vw,390px);justify-content:center;align-items:flex-start;display:flex;flex-direction:column;background:#170f21;isolation:isolate;box-shadow:none}
+.hero .frame .photo,.hero .frame .posterFile{inset:0 0 0 auto;width:85%;height:100%;object-fit:cover;mask-image:linear-gradient(to right,transparent,#000 35%)}
+.hero .frame .photo:not(.meetup):before{left:50%;top:50%}
+.hero .frame[data-art="0"] .photo:not(.meetup):before{left:50%;top:50%}
+.hero .frame:after{background:linear-gradient(90deg,#150e23 1%,#211136da 24%,#1c102149 56%,transparent 80%),linear-gradient(0deg,#0806118c,transparent 36%);border:1px solid #ffffff17;border-radius:inherit}
+.heroBadges,.heroActions,.slideControl{display:flex;align-items:center;gap:10px}
+.heroBadges span{font-size:12px;line-height:1;font-weight:800;border-radius:9px;background:#ffffff19;color:#f5eefc;border:1px solid #ffffff1f;padding:8px 11px}
+.heroBadges span:first-child{background:#ccb0ff;color:#1c102d;border-color:transparent}
+.hero .frame h1{position:relative;font:700 clamp(72px,6.8vw,102px)/1 Oswald,Impact,sans-serif;letter-spacing:-.04em;text-transform:uppercase;max-width:68%;transform:skewX(-7deg);margin:14px 0 27px -2px;text-shadow:none}
+.hero .frame h1.longName{font-size:clamp(46px,4.6vw,72px);line-height:1.04;max-width:61%}
+.hero .frame h1 svg{color:var(--accent);position:absolute;bottom:-.17em;right:-1%;width:43%;height:.18em;transform:rotate(-2deg)}
+.hero .frame .posterMeta{font-weight:600;gap:22px;max-width:75%;color:#fff;font-size:15px;margin-bottom:26px}
+.posterMeta span{min-width:0;overflow-wrap:anywhere}
+.posterMeta span svg{color:#ded0fc;width:18px;height:18px}
+.heroActions{gap:12px}
+.hero .frame .cta{font-size:15px;font-weight:800;gap:16px;padding:0 24px;border-radius:28px;height:50px}
+.hero .frame .cta:hover,.primary:hover{filter:brightness(1.09)}
+.hero .frame .cta svg{width:19px;height:19px}
+.hero .frame .circle{width:44px;height:44px;background:#18131e66;border:1px solid #ffffff57}
+.hero .frame .circle:hover{color:#fff;background:#ffffff38}
+.hero .frame .heroLike{height:50px;width:50px;background:#ffffff14;border-color:#ffffff30}
+.hero .frame .heroLike svg{width:23px;height:23px}
+.slideControl{z-index:3;position:absolute;right:32px;bottom:32px}
+.slideControl span{margin-right:8px;font-variant-numeric:tabular-nums;font-weight:800;text-shadow:0 1px 5px #000}
+.slideControl small{font-size:14px;color:#ffffffbd;margin-left:4px}
+.agendaTitle{margin:30px 0 18px}
+.agendaTitle h2{font-size:34px;font-weight:800;letter-spacing:-.055em}
+.agendaActions,.layoutSwitch{display:flex;align-items:center;gap:8px}
+.agendaActions>button,.agendaActions .datePick,.layoutSwitch{background:#1b1b22;border-radius:13px;border:1px solid #ffffff0d;display:flex;align-items:center;color:#fff;padding:0 15px;height:42px;font-size:14px;gap:8px;margin:0;font-weight:700}
+.agendaActions .surprise{background:none;color:#d0adff;border:0}
+.agendaActions>button:hover,.datePick:hover{background:#282632}
+.agendaActions svg,.modes button svg{width:17px!important;height:17px!important;color:inherit}
+.agendaActions .layoutSwitch{padding:3px;gap:0}
+.layoutSwitch button{padding:9px;color:#96969f;background:none;border-radius:10px}
+.layoutSwitch button[aria-pressed=true]{background:#373640;color:var(--accent)}
+.calendar{gap:12px;min-width:0}
+.allDates{flex-shrink:0;flex-direction:column;border-radius:15px;gap:5px;height:65px;font-size:12px;padding:0 18px}
+.allDates.on{background:var(--accent);color:#101014}
+.calendar .circle{background:#ffffff0b;width:33px;height:33px;border:1px solid #ffffff0a}
+.calendar .days{position:relative;gap:5px;padding:0}
+.calendar .days button{position:relative;flex:1 0 47px;min-width:47px;height:65px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;background:none;border:0;backdrop-filter:none;padding:4px 6px 9px;border-radius:14px}
+.calendar .days button.has{background:#ffffff0a}
+.calendar .days button:hover{background:#ffffff19}
+.calendar .days button.on{background:var(--accent);color:#101014}
+.calendar .days button.has:after{position:absolute;bottom:5px}
+.calendar .days b{font-weight:800;font-size:18px;white-space:nowrap}
+.days em{font-size:12px;font-style:normal;text-transform:lowercase}
+.calendar .days button:has(em){flex-basis:68px}
+.calendar .days small{font-size:11px;text-transform:capitalize;font-weight:600}
+.calendar .days .weekend:not(.on) small{color:#c6a5ff}
+.calendar .days .on small,.calendar .days .on b{color:#101014}
+.modes{margin:17px 0 21px;gap:8px;min-width:0}
+.modes button,.modes button:not(.active){border:1px solid #ffffff0d;border-radius:25px;background:#1b1b22;color:#e3e3ed;font-size:13px;gap:7px;min-height:39px;padding:9px 15px;font-weight:650}
+.modes button.active{background:#f7f6fc;color:#141418}
+.applied{display:flex;gap:12px;align-items:center;margin-bottom:20px;flex-wrap:wrap;font-size:14px}
+.applied button{color:var(--accent);font-size:13px}
+.posters .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 18px}
+.posters .art{aspect-ratio:1.55;border-radius:18px}
+.posters .art .genre{font-size:11px;padding:6px 10px;left:12px;bottom:12px;font-weight:700;background:#0c0c14b8}
+.posters .save{background:#0d0d1780;border:1px solid #ffffff30;top:11px;right:11px;width:36px;height:36px}
+.posters .save[aria-pressed=true] svg{color:var(--accent);fill:var(--accent)}
+.posters .date{margin:13px 0 0;font-size:13px}
+.posters strong{font-size:21px;line-height:1.25;margin:6px 0}
+.posters small{font-size:14px}
+.posters .card .badge{font-size:13px;display:inline-flex;font-weight:800;margin-top:12px;background:#ffffff0b;border-radius:10px;padding:7px 10px}
+.posters .open:hover{transform:translateY(-3px)}
+.posters .open:hover strong{color:var(--accent)}
+dialog{background:#18181f;border-radius:24px}
+dialog h2{font-weight:800;font-size:28px}
+dialog .wide.primary{font-weight:800;min-height:49px}
+dialog label{font-weight:650}
+dialog .art{border-radius:16px}
+@media(max-width:1100px){
+ header{gap:14px}
+ main nav{gap:22px}
+ .posters .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hero .frame h1{font-size:clamp(54px,7vw,72px)}
+ .hero .frame .posterMeta{font-size:14px;gap:12px}
+ .hero .frame .photo,.hero .frame .posterFile{width:100%}
+ .hero .frame .photo:not(.meetup):before{top:50%}
+ .hero .frame[data-art="0"] .photo:not(.meetup):before{top:50%}
+}
+@media(max-width:960px){
+ header .newShow{display:none}
+ nav .mobileNew{display:flex}
+ nav button,nav button:hover{font-size:13px}
+ main nav{gap:15px}
+ nav button:not(.plus) svg{display:none}
+ .agendaTitle h2{font-size:29px}
+ .agendaActions .surprise span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .hero .frame{min-height:316px;padding:27px 32px}
+ .hero .frame .posterMeta{max-width:65%;flex-direction:column;align-items:flex-start;gap:7px}
+}
+@media(max-width:760px){
+ header,main,footer{width:calc(100% - 32px)}
+ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:14px 0 9px}
+ header .logo,header .logo:hover{font-size:27px;gap:2px;letter-spacing:-.08em}
+ header .logo b{font-size:10px;padding:4px 5px}
+ header .logo svg{width:24px;height:24px;margin-right:2px}
+ header .city{min-width:0;justify-self:center;gap:3px}
+ header .city select{max-width:116px;font-size:12px;width:100%}
+ header .search{grid-column:1/-1;grid-row:2;height:42px}
+ #pin svg{width:15px}
+ header #account{height:39px;font-size:13px;padding:8px 11px;gap:5px}
+ header #account:has(.avatar){padding:3px}
+ header .accountRow{gap:4px}
+ header #bell{padding:9px}
+ main nav{margin:0 0 11px;justify-content:space-between;gap:9px}
+ main nav button,main nav button:hover{font-size:12px;min-height:36px;padding:4px 0}
+ nav button.plus{margin:0}
+ main nav button.mobileNew{font-size:0;min-height:36px;padding:6px 12px}
+ main nav button.mobileNew:after{font-size:12px;content:"＋ Создать"}
+ .hero .frame{min-height:320px;padding:22px;border-radius:20px;justify-content:flex-end}
+ .hero .frame .photo,.hero .frame .posterFile{mask-image:none}
+ .hero .frame[data-art="0"] .photo:not(.meetup):before{left:clamp(16%,100cqw - 113cqh,50%);top:50%}
+ .hero .frame:after{background:linear-gradient(0deg,#0d0915f5,#140e2266 46%,transparent 77%),linear-gradient(65deg,#150c2abb,transparent 76%)}
+ .heroBadges{align-self:flex-start;margin-bottom:auto;gap:6px}
+ .heroBadges span{font-size:11px;padding:7px 9px}
+ .hero .frame h1,.hero .frame h1.longName{max-width:96%;font-size:clamp(35px,10.6vw,57px);margin:38px 0 21px;line-height:1.04}
+ .hero .frame h1.longName{font-size:clamp(30px,7.8vw,48px)}
+ .hero .frame .posterMeta{max-width:100%;margin-bottom:20px;font-size:13px;gap:6px}
+ .hero .frame .posterMeta span{gap:6px}
+ .hero .frame .posterMeta svg{width:15px;height:15px}
+ .hero .frame .cta{font-size:14px;height:44px;padding:0 18px;gap:8px}
+ .hero .frame .heroLike{position:absolute;top:17px;right:17px;width:39px;height:39px;background:#120d2099}
+ .hero .frame .heroLike svg{width:19px;height:19px}
+ .slideControl{bottom:24px;right:18px;gap:7px}
+ .slideControl span{display:none}
+ .hero .slideControl .circle{width:39px;height:39px}
+ .agendaTitle{margin:23px 0 15px;flex-wrap:nowrap;gap:6px}
+ .agendaTitle h2{font-size:clamp(20px,5.9vw,28px)}
+ .agendaActions{gap:6px}
+ .agendaActions>button,.agendaActions .datePick{padding:0 11px;height:38px;border-radius:12px;font-size:12px}
+ .agendaActions .filterToggle span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .agendaActions .datePick span,.agendaActions .layoutSwitch{display:none}
+ .calendar{gap:8px}
+ .allDates{height:60px;font-size:11px;padding:0 10px}
+ .calendar .days button{flex-basis:40px;min-width:40px;height:60px;padding:3px 4px 9px;border-radius:12px}
+ .calendar .days b{font-size:16px}
+ .calendar .days button:has(em){flex-basis:61px}
+ .calendar .days small{font-size:10px}
+ .modes{gap:6px;margin:12px 0 17px}
+ .modes button,.modes button:not(.active){font-size:12px;padding:8px 13px;min-height:38px}
+ .posters .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+ .posters .art{aspect-ratio:1.12;border-radius:15px}
+ .posters .save{top:7px;right:7px;height:32px;width:32px}
+ .posters .save svg{width:17px;height:17px}
+ .posters .art .genre{font-size:10px;left:8px;bottom:8px;padding:5px 7px}
+ .posters strong{font-size:17px;overflow-wrap:anywhere}
+ .posters .date{font-size:12px;margin-top:10px}
+ .posters small,.posters .card .badge{font-size:12px}
+ dialog h2{font-size:24px}
+}
+@media(max-width:380px){
+ header,main,footer{width:calc(100% - 24px)}
+ header{gap:6px}
+ header #account{padding-inline:7px}
+ header .city select{font-size:11px}
+ header .logo,header .logo:hover{font-size:23px}
+ header .logo svg{width:20px}
+ .hero .frame{padding:15px;min-height:295px}
+ .hero .frame .cta{font-size:13px;padding:0 13px}
+ .slideControl{right:13px;bottom:18px}
+ .hero .slideControl .circle{width:35px;height:35px}
+ main nav button,main nav button:hover{font-size:11px}
+ main nav button.mobileNew{padding:6px 8px}
+ .agendaActions>button,.agendaActions .datePick{padding:0 9px}
+ .agendaActions .surprise{display:none}
+}
+.profileTop h2{margin-right:auto;letter-spacing:-.05em}
+.profileTop button.studioLink{color:var(--accent)}
+.profileTop svg,.bar h3 svg,.wallet svg,.eventFacts svg,.tariff svg,.chatLine svg{width:19px;height:19px;vertical-align:middle;flex-shrink:0}
+.profile{padding:clamp(23px,3vw,46px);margin:16px 0}
+.profile:after{background:linear-gradient(100deg,#110d20e0,transparent 85%),linear-gradient(0deg,#11101af5,transparent 87%)}
+.profile h2{font-size:clamp(31px,4vw,48px);line-height:1.12;letter-spacing:-.05em}
+.profile .break{color:#e0ddea;font-size:14px}
+.profile .actions{margin-top:20px;gap:8px}
+.profile .actions button,.saleRow button{border-radius:14px;font-size:14px}
+.profileLinks button{background:linear-gradient(120deg,#211f2e,#19191f);gap:8px;align-items:center}
+.profileLinks b{font-size:29px;letter-spacing:-.04em}
+.profileLinks button small{font-size:14px}
+.achieve span{border:none;background:none;padding:6px;color:#c9c6d5;font-size:13px}
+.achieve span:first-child{color:var(--accent)}
+#page:has(.profile)>.box{background:#19191f;border:1px solid #ffffff0f;border-radius:20px;margin-block:12px}
+#page:has(.profile)>.membership{background:linear-gradient(124deg,#2c1e49,#1e192c 60%,#15141c)}
+.bar h3 svg{color:#caafff;margin-right:5px}
+#studio{scroll-margin:20px}
+.metrics>div{background:#ffffff08;border:1px solid #ffffff10;border-radius:16px;padding:15px;font-size:13px;color:#d4cede}
+.metrics h3{margin:0 0 4px;color:var(--accent);letter-spacing:-.04em;overflow-wrap:anywhere}
+.saleRow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 0;border-top:1px solid #ffffff18;margin-top:12px}
+.saleInfo{display:grid;gap:5px;flex:1 1 270px;min-width:0}
+.saleInfo button.clear{text-align:left;justify-content:start;padding:0;background:none;color:white;font-size:18px;width:fit-content;overflow-wrap:anywhere}
+.saleInfo progress{width:100%;height:8px;accent-color:var(--accent)}
+.wallet{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1fr))}
+.walletPass{isolation:isolate;position:relative;display:grid;grid-template-columns:1fr auto;overflow:hidden;border-radius:23px;background:#1f182f}
+.walletImage,.walletImage .art,.walletImage:after{position:absolute;inset:0;z-index:-1}
+.walletImage .art{aspect-ratio:auto;height:100%;width:100%;border-radius:0}
+.walletImage:after{content:'';background:linear-gradient(90deg,#130e23ee,#200f3266),linear-gradient(0deg,#0f0b1cf7,transparent)}
+.walletImage .genre,.chatLine .genre,.roomTitle .genre{display:none}
+.walletBody{padding:28px;overflow-wrap:anywhere;min-width:0}
+.walletBody small{color:#e3dded;font-weight:700}
+.walletBody small:first-child{color:var(--accent)}
+.walletBody h3{font-size:clamp(24px,3.8vw,42px);line-height:1.1;margin:10px 0;letter-spacing:-.045em}
+.walletBody p{margin:6px 0;font-size:14px;color:#fff}
+.walletTools{border-left:2px dashed #ffffff47;background:#100e18aa;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:22px}
+.walletTools button{gap:7px;min-height:44px;font-size:14px}
+.walletTitle{margin:30px 0 -12px}
+dialog:has(.eventHead){width:min(560px,96%)}
+.eventHead{position:relative;isolation:isolate;border-radius:18px;overflow:hidden}
+.eventHead .art{aspect-ratio:2.05;min-height:175px;margin:0;border-radius:0}
+.eventHead .genre{inset:15px auto auto 15px}
+.eventHead h2{position:absolute;inset:auto 0 0;color:#fff;background:linear-gradient(transparent,#0b0810eb);margin:0;padding:40px 20px 20px;letter-spacing:-.025em;font:600 clamp(28px,5vw,41px)/1.07 Oswald,sans-serif;text-transform:uppercase;max-height:100%;overflow:auto;overflow-wrap:anywhere}
+.eventFacts{display:grid;gap:8px;margin:19px 0;font-size:15px}
+.eventFacts>*{display:flex;gap:9px;overflow-wrap:anywhere}
+.eventFacts svg{color:#c8abff}
+#pricePreview{font-size:20px;color:var(--accent);font-weight:800}
+dialog:has(.tariffs){width:min(695px,96%)}
+.tariffs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.tariff{padding:22px;border-radius:20px;background:linear-gradient(135deg,#2e3921,#1d211c);border:1px solid #caff8044;display:flex;flex-direction:column}
+.tariff.PRO{--accent:#ccaaff;background:linear-gradient(135deg,#392456,#221c31);border-color:#deabff55}
+.tariff div{display:flex;align-items:center;color:var(--accent);font-size:19px;font-weight:800;gap:8px}
+.tariff h3{font-size:32px;letter-spacing:-.045em;margin:12px 0 0}
+.tariff small{font-size:13px;letter-spacing:0}
+.tariff p{font-size:14px;flex:1;color:#e5e2ea}
+.roomTitle,.chatLine{display:flex;align-items:center;gap:13px;justify-content:flex-start}
+.roomTitle{padding-right:36px}
+.roomTitle h2,.roomTitle .art,.chatLine .art{margin:0}
+.roomTitle h2{font-size:21px;padding:0;letter-spacing:-.04em}
+.roomTitle .art,.chatLine .art{width:54px;height:54px;aspect-ratio:1;border-radius:15px;flex:none}
+.chatLine{text-align:left;padding:10px}
+.chatLine>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.chatLine small{display:block;margin-top:5px}
+.chatLine b{color:var(--accent)}
+#findMessage{width:100%;font-size:14px;padding:10px 12px;border-radius:12px;background:#101016;border:1px solid #ffffff18}
+#pinBar button{display:grid;width:100%;justify-content:stretch;gap:3px;text-align:left;background:#cda5ff11;border-left:3px solid #cda5ff;margin-top:9px;font-size:13px}
+#pinBar b{color:#d6baff}
+#pinBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#messages{height:clamp(200px,43dvh,520px);overflow-anchor:none;padding:8px 4px 8px 0}
+#messages:has(+ #noResults:not([hidden])){display:none}
+.msg{background:#26262e;max-width:89%;min-width:0}
+.msg.mine{background:#37295a}
+.msg .original{font-size:15px}
+.msg small{color:#ded0fc}
+.msg img{border-radius:12px;max-height:320px;object-fit:contain}
+.msg blockquote{margin:7px 0;padding-left:9px;font-size:14px;color:#e0dfec}
+.msg button{border-radius:16px;min-height:30px}
+.msg .primary{color:#101014}
+#roomInfo button{padding:8px;font-size:12px}
+#chatForm input[name=body]{min-width:80px;border-radius:15px}
+#chatForm details{overflow:hidden}
+#chatForm input[type=file]{width:100%;max-width:100%}
+#chatForm summary{font-size:14px}
+@media(max-width:680px){
+ .profile .avatar{width:72px;height:72px;font-size:30px}
+ .profile .actions button{flex-grow:1;padding:9px;font-size:12px}
+ .profile .break,.profileLinks button small{font-size:12px}
+ .profileLinks button{gap:3px;grid-template-columns:24px 1fr}
+ .profileLinks b{font-size:22px}
+ .achieve{gap:2px}
+ .achieve span{font-size:12px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metrics>div{padding:12px;font-size:12px}
+ .metrics h3{font-size:20px}
+ .walletPass{grid-template-columns:1fr}
+ .walletBody{padding:22px}
+ .walletTools{flex-direction:row;border-left:none;border-top:2px dashed #ffffff45;padding:12px 8px}
+ .walletTools button{padding:9px;flex:auto;font-size:12px;gap:4px}
+ .walletTools svg{width:16px}
+ .tariffs{grid-template-columns:1fr}
+ .tariff{padding:16px}
+ .tariff h3{margin-top:4px;font-size:26px}
+ .tariff p{margin:8px 0}
+ dialog:has(#messages){padding:15px}
+ #chatForm button{padding-inline:13px;font-size:14px}
+ #chatForm input[name=body]{padding:10px;font-size:16px}
+ .eventHead h2{font-size:27px}
+ #dock button.selected svg{filter:drop-shadow(0 0 5px #bcfa5655)}
+}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]:has(.tariffs,.eventHead,.expandedPass),.walletPass{animation:enterCard .22s ease-out}
+ .walletTools button,.profileLinks button{transition:transform .16s}
+ .walletTools button:active,.profileLinks button:active{transform:scale(.97)}
+}
+.msg button,.msg button:hover{padding:5px 8px;transform:none}
+.msg .clear:hover{background:#ffffff17}
+.achieve{flex-wrap:wrap}
+
+/* Local search preserves the composer and existing live chat. */
+.historyBox{margin:8px 0}.historyBox summary{cursor:pointer;min-height:32px}.historyBox form{display:grid;gap:6px}.historyBox form button{min-height:44px}.historyResult{padding:10px 0;border-top:1px solid #ffffff20;overflow-wrap:anywhere}.historyResult p{white-space:pre-wrap;margin:6px 0}.historyResult blockquote{margin:8px 0;border-left:2px solid var(--accent);padding-left:9px}.historyResult ul{margin:6px 0}.historyBox #historyResults{max-height:300px;overflow:auto}
+/* TUSA VIP local: mobile-first check-in desk */
+.doorMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.doorMetrics>div{border:1px solid #ffffff20;background:#23232d;padding:13px;border-radius:14px;min-width:0}
+.doorMetrics b,.doorMetrics small{display:block}.doorMetrics b{font-size:clamp(22px,6vw,32px);line-height:1.15;color:var(--accent)}
+.doorActions{display:flex;gap:8px}.doorActions button{flex:1;margin:0;min-height:44px}
+.doorFilters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.doorFilters button{min-height:42px;padding:8px 12px}.doorFilters button[aria-pressed=true]{border:1px solid var(--accent);color:var(--accent)}
+.doorGuest{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff18;padding:12px 0}.doorGuest>div{min-width:0;overflow-wrap:anywhere}.doorGuest small{display:block;margin-top:4px}
+.doorBadge{border-radius:20px;padding:6px 10px;font-size:12px;flex-shrink:0;background:#383743;color:#e9e9ef}.doorBadge.admitted{background:#23452b;color:#b9ffbf}.doorBadge.restricted{background:#4f2635;color:#ffb9cf}
+.doorSuccess{border:1px solid #6aff9a55;background:#1a3b29;padding:16px;border-radius:16px;margin-bottom:16px}.doorSuccess h2{color:#b9ffbf}
+#guestStatus{font-size:13px;color:#d0cedd}video[hidden]{display:none}
+@media(max-width:420px){.doorActions{flex-direction:column}.doorFilters button{flex:1;white-space:nowrap}.doorBadge{font-size:11px;padding:5px 7px}}
+</style><link rel="stylesheet" href="assets/studio.css">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon192.png"></head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
 <div id="offline" hidden>Деморежим • данные только в браузере • без списаний</div>
 <header>
-<button class="clear logo" data-do="home"><svg viewBox="0 0 44 44" fill="currentColor"><path d="M4 5H40L36 16H27L20 39H9L16 16H1Z"/><path d="M34 20L36 26L43 28L36 30L34 37L32 30L25 28L32 26Z"/></svg>TUSA<b>VIP</b></button>
+<button class="clear logo" data-do="home"><svg aria-hidden="true" viewBox="0 0 44 44" fill="currentColor"><path d="M25 1 24 14 35 6 39 12 28 20 43 21 42 28 28 26 36 38 29 42 21 30 18 44 11 42 15 28 3 35 0 28 13 22 1 18 4 11 16 16 14 3Z"/></svg>TUSA<b>VIP</b></button>
 <div class="city"><span id="pin"></span><select id="city" aria-label="Город"></select></div>
-<div class="search"><span id="magnifier"></span><input id="query" type="search" aria-label="Поиск событий" placeholder="Найти событие, клуб или город"></div>
-<div class="accountRow"><button hidden id="bell" aria-label="Уведомления" data-do="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4Z M10 21h4"/></svg><span id="counter"></span></button><button class="dark" id="account" data-do="account">Войти</button></div>
+<div class="search"><span id="magnifier"></span><input id="query" type="search" aria-label="Поиск событий" placeholder="Событие, клуб или город"></div>
+<button class="primary newShow" data-do="create"><span aria-hidden="true">＋</span>Создать событие</button><div class="accountRow"><button hidden id="bell" aria-label="Уведомления" data-do="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4Z M10 21h4"/></svg><span id="counter"></span></button><button class="dark" id="account" data-do="account">Войти</button></div>
 </header>
 <main><nav></nav>
 <section aria-busy="true" id="page" aria-live="polite">Загружаем афишу…</section>
 </main>
-<footer class="bar"><button class="clear link" data-do="privacyCenter">Данные и правила</button><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
+<footer class="bar"><span class="recoNote">На сайте применяются рекомендательные технологии. <a href="/legal/recommendations">Правила рекомендаций</a> · <a href="/legal/privacy">Политика обработки данных</a></span><button class="clear link" data-do="privacyCenter">Данные и правила</button><span>TUSA VIP &nbsp; · &nbsp; 18+ &nbsp; · &nbsp; Время на вашем устройстве</span><button class="clear link" data-do="plan">Организаторам ↗</button></footer>
 <dialog><button class="circle close" aria-label="Закрыть" data-do="close">✕</button><div id="content"></div><div class="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="dock"></div>
-<script src="assets/leaflet.js"></script><script src="assets/qrcode.js"></script><script src="assets/jsQR.js"></script><script src="app.js"></script>
+<script src="assets/leaflet.js"></script><script src="assets/qrcode.js"></script><script src="assets/jsQR.js"></script><script src="assets/admission.js"></script><script src="assets/atlas.js"></script><script src="app.js"></script>
 </body></html>

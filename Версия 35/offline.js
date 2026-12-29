@@ -42,6 +42,10 @@ async function openProfile(action,d){
  const saved=await browserRecord('profiles','get',record.id)
  const profile=saved?.data??freshLocal()
  if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id,hidden:true})
+ // Cached profiles created by older releases keep their account, never old legal text.
+ profile.legalRevision=DEMO.legalRevision
+ profile.legal=DEMO.legal
+ profile.promotion=DEMO.promotion
  profile.accepted??=record.accepted||[]
  profile.me=profile.account
  return profile
@@ -53,18 +57,24 @@ function freshLocal(){
  local.events.forEach((e,i)=>{
   const t=new Date()
   t.setDate(t.getDate()+1+Math.floor(i/2))
-  t.setHours([22,18,21,17,19,20,19,21,17,20][i],0,0,0)
+  t.setHours([18,22,17,21,19,20,19,21,17,20][i],0,0,0)
   e.date=t.getTime();if(i===3)e.remaining=0
  })
  return local
 }
 let local=freshLocal()
+function demoGuest(n){
+ return {name:['Алиса','Марк','Елена','Виктор','Соня'][n],tier:n===0?'VIP':'Standard',used:0,
+  code:'DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}
+}
 async function simulate(action,d){
  const signingIn=['register','login'].includes(action)
  const l=signingIn?await openProfile(action,d):action==='logout'?freshLocal():structuredClone(local)
  if(action&&!l.me&&action!=='logout')throw Error('Войдите в аккаунт')
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
+ if((action==='demoBuy'||action==='join')&&(!e||e.owner===l.me.id))throw Error('Нельзя купить билет на своё событие')
+ let admissionResult
  switch(action){
   case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
   case 'trust':case 'refuseHost':case 'revokeHost':
@@ -125,7 +135,39 @@ async function simulate(action,d){
    l.refunds=l.refunds.filter(x=>x.id!==d.order)
    break
   }
-  case 'scan':if(!e.ticket||e.ticket!==d.code||e.used||e.refund)throw Error('Код недействителен');e.used=Date.now();break
+  case 'sampleEvent':{
+   if(l.me.until<=Date.now()||l.me.id!==l.account.id)throw Error('Для создания нужна подписка')
+   const id=Date.now()
+   l.events.unshift({id,date:id+3600000,owner:l.me.id,host:l.me.name,city:l.me.city||'Москва',place:'Тестовая площадка',
+    title:'Моя вечеринка · тест входа',genre:'Вечеринки',price:500,vip:900,cap:10,remaining:8,
+    description:'Репетиция контроля входа для создателя события',status:'approved',art:0,demo:true,
+    demoGuests:[demoGuest(0),demoGuest(1)],color:l.me.color,age:'18+'})
+   admissionResult={id}
+   break
+  }
+  case 'demoGuest':{
+   if(!e||e.owner!==l.me.id||e.status!=='approved'||e.remaining<=0||(e.demoGuests||[]).length>=5)
+    throw Error('Нельзя добавить гостя')
+   e.demoGuests??=[]
+   e.demoGuests.push(demoGuest(e.demoGuests.length))
+   e.remaining--
+   admissionResult={id:e.id}
+   break
+  }
+  case 'checkTicket':case 'scan':{
+   if(!e||e.owner!==l.me.id||e.status!=='approved'||e.buyer===l.me.id)
+    throw Object.assign(Error('Вход доступен только создателю события'),{status:403})
+   const guest=e.demoGuests?.find(item=>item.code===d.code)
+   if(!guest||guest.used){
+    const err=Error(guest?.used?'Билет уже использован':'Демобилет не найден в списке вашего события')
+    err.status=409;err.result={status:guest?.used?'used':'not_found',stamp:guest?.used}
+    throw err
+   }
+   if(action==='checkTicket')return {status:'valid',tier:guest.tier,guest:guest.name}
+   guest.used=Date.now()
+   admissionResult={status:'admitted',guest:guest.name,tier:guest.tier,stamp:guest.used}
+   break
+  }
   case 'demoPay':
    if(d.tier==='PRO')l.me.pro=Math.max(Date.now(),l.me.pro||0)+30*86400000
    l.me.until=Math.max(Date.now(),l.me.until)+30*86400000
@@ -141,15 +183,20 @@ async function simulate(action,d){
    else{event.posts=event.posts.filter(x=>x.id!==post.id);l.community=l.community.filter(x=>x.id!==post.id)}
    break
   }
+  case 'visibility':{
+   if(d.fields.length&&(!d.consent||d.legalRevision!==DEMO.legalRevision))throw Error('Подтвердите выбор')
+   l.publicFields=d.fields
+   l.me.hidden=!d.fields.length
+   ;(l.accepted??=[]).unshift({kind:l.me.hidden?'hide':'publish',revision:DEMO.legalRevision,stamp:Date.now()})
+   break
+  }
   case 'profile':{
-   if(d.hidden){l.discover=false;l.people=[];l.outgoing=[]}
    l.prefs={frame:d.frame,styles:d.styles}
    l.myHandle=d.handle.toLowerCase()
    if(d.background)l.background=d.background
    else if(d.clearBg)l.background=null
    delete d.background
    const {avatar,...rest}=d
-   if(l.me.hidden!==d.hidden)(l.accepted??=[]).unshift({kind:d.hidden?'hide':'publish',revision:d.legalRevision,stamp:Date.now()})
    Object.assign(l.me,rest)
    if(avatar!==undefined)l.me.photo=avatar
    break
@@ -161,15 +208,20 @@ async function simulate(action,d){
    const first=Date.now()
    for(let week=0;week<(d.weeks||1);week++)l.events.unshift({...d,date:d.date+week*604800000,id:first+week,owner:l.me.id,host:l.me.name,bio:l.me.bio,photo:l.me.photo,color:l.me.color,status:'pending',remaining:d.cap})
    break
+  case 'setPromo':
+   if(!e||e.owner!==l.me.id||!e.price||e.status!=='approved'||e.date<=Date.now())throw Error('Промокод недоступен')
+   if(d.promo&&!/^[А-ЯЁA-Z0-9_-]{1,32}$/.test(d.promo))throw Error('Используйте буквы, цифры, дефис или подчёркивание')
+   e.promo=d.promo
+   break
   case 'demoBuy':
    if(!e.remaining||e.joined)throw Error('Нет мест или билет уже получен')
    if(d.promo&&d.promo.toUpperCase()!==(e.demo?'PULSE':e.promo))throw Error('Промокод не подходит')
    if(!e.joined&&e.remaining>0){
-    e.buyer=l.me.id;e.remaining--;e.joined=true;e.ticket='DEMO-'+e.id;e.tier=d.tier
+    e.buyer=l.me.id;e.remaining--;e.joined=true;e.used=0;e.ticket='DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();e.tier=d.tier
     e.amount=Math.max(1,Math.floor(({Standard:e.price,VIP:e.vip,'Early Bird':e.early}[d.tier])*(d.promo?.length?0.9:1)))
    }
    break
-  case 'join':if(!e.joined&&e.remaining>0){e.buyer=l.me.id;e.remaining--;e.joined=true;e.ticket='DEMO-'+e.id}break
+  case 'join':if(!e.joined&&e.remaining>0){e.buyer=l.me.id;e.remaining--;e.joined=true;e.used=0;e.ticket='DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()}break
   case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.meetCounts=[];e.companions=0;e.company=false}break
   case 'like':case 'unlike':e.liked=action==='like';break
   case 'approve':case 'reject':case 'cancel':
@@ -185,10 +237,16 @@ async function simulate(action,d){
   await browserRecord('profiles','put',{id:l.account.id,data:{...l,me:null}})
  }
  local=l
- if(action==='scan')return {guest:l.me.name}
+ if(admissionResult)return admissionResult
  const view=structuredClone(l)
  for(const item of view.events){
-  if(item.owner===l.account.id)item.handle=l.account.hidden?null:l.myHandle
+  if(item.owner===l.account.id){
+   const fields=l.publicFields||[]
+   item.handle=fields.includes('handle')?l.myHandle:null
+   item.bio=fields.includes('bio')?l.account.bio:''
+   item.photo=fields.includes('photo')?l.account.photo:null
+   item.host=fields.includes('name')||item.owner===view.me?.id?l.account.name:'Организатор №'+l.account.id
+  }
   if(!view.me||item.buyer!==undefined&&view.me.id!==item.buyer){item.joined=false;item.ticket=null;item.company=false;item.group=[]}
   if(item.private&&!item.joined&&!view.me?.admin&&item.owner!==view.me?.id){item.lat=item.lng=null;item.place='Адрес после получения билета'}
  }

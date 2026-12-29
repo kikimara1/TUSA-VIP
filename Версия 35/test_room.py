@@ -74,3 +74,34 @@ class RoomTest(unittest.TestCase):
             self.assertFalse(c.get('/api').json['room'])
             self.assertEqual(c.get('/room.js').status_code,404)
             self.post(c,'enterRoom',401,code=self.room['host'],adult=True)
+
+    def test_gift_preserves_vip_on_a_new_qr(self):
+        self.join()
+        owner=self.guest
+        self.post(owner,'roomPlan',tier='VIP')
+        self.post(owner,'create',title='Тариф и подарок',date=server.now()+3600000,art=0,genre='Квартирники',
+                  city='Пермь',place='Сцена',description='Музыка',quiet=True,cap=1,capacity=5,
+                  responsible=True,price=490,vip=700)
+        eid=next(e['id'] for e in self.host.get('/api').json['events'] if e['title']=='Тариф и подарок')
+        self.post(self.host,'approve',id=eid,checked=True)
+        buyer,friend=self.app.test_client(),self.app.test_client()
+        def enter(client,name):
+            self.post(client,'enterRoom',code=self.room['pin'],name=name,adult=True)
+            return client.get('/api').json['me']['id']
+        sender=enter(buyer,'Лена')
+        target=enter(friend,'Миша')
+        def event(client):
+            return next(e for e in client.get('/api').json['events'] if e['id']==eid)
+        self.post(buyer,'join',id=eid,tier='VIP')
+        old=event(buyer)['ticket']
+        self.post(buyer,'gift',id=eid,target=target)
+        self.post(friend,'take',id=eid,target=sender)
+        new=event(friend)['ticket']
+        self.assertNotEqual(old,new)
+        self.assertIsNone(event(buyer)['ticket'])
+        self.assertEqual(self.post(owner,'checkTicket',409,id=eid,code=old)['status'],'not_found')
+        self.assertEqual(self.post(owner,'checkTicket',id=eid,code=new)['tier'],'VIP')
+        self.assertEqual(event(friend)['demoAmount'],700)
+        self.assertEqual(owner.get('/api/guests/'+str(eid)).json['guests'][0]['tier'],'VIP')
+        self.post(friend,'scan',403,id=eid,code=new)
+        self.assertEqual(self.post(owner,'scan',id=eid,code=new)['status'],'admitted')

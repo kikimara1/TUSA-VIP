@@ -3,6 +3,7 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
+import server
 from unittest.mock import patch
 
 from PIL import Image
@@ -19,7 +20,7 @@ class SiteTest(unittest.TestCase):
                                    PRICE=499))
         self.user = self.app.test_client()
         self.guest = self.app.test_client()
-        self.payload = dict(email='user@example.org', password='demo-user-password', adult=True, name='Аня',terms=True,privacy=True,legalRevision='22.1')
+        self.payload = dict(email='user@example.org', password='demo-user-password', adult=True, name='Аня',terms=True,privacy=True,legalRevision=server.LEGAL_REV)
         self.event = dict(title='Ночь', city='Москва', place='Лофт', date=now()+DAY, cap=1,capacity=5000,responsible=True,
                           genre='Техно', description='Танцы', art=0)
         self.post(self.user,'register',self.payload)
@@ -154,7 +155,7 @@ class SiteTest(unittest.TestCase):
         self.post(self.guest,'like',event)
         self.post(self.guest,'join',event)
         self.assertEqual(self.guest.get('/api/guests/'+str(event['id'])).status_code,403)
-        self.assertEqual(self.user.get('/api/guests/'+str(event['id'])).get_json()['guests'],[{'name':'Аня','used':0}])
+        self.assertEqual(self.user.get('/api/guests/'+str(event['id'])).get_json()['guests'],[{'name':'Аня','used':0,'status':'waiting','tier':'Free'}])
         self.post(admin,'join',event,409)
         self.assertTrue(self.state(self.guest)['events'][0]['liked'])
         self.post(self.guest,'leave',event)

@@ -20,3 +20,13 @@ class DeployTests(unittest.TestCase):
         client=smtp.return_value.__enter__.return_value
         client.login.assert_called_once_with('test','test')
         client.send_message.assert_not_called()
+
+    def test_https_for_scanners_only_behind_the_local_proxy(self):
+        from server import serve_settings
+        public=self.env['PUBLIC_URL']
+        settings=serve_settings(public)
+        self.assertEqual(settings['trusted_proxy'],'127.0.0.1')
+        self.assertEqual(settings['trusted_proxy_headers'],{'x-forwarded-for','x-forwarded-proto'})
+        self.assertEqual(settings['trusted_proxy_count'],1)
+        for args in [('',), (public,'0.0.0.0'), (public,'192.168.1.1')]:
+            self.assertNotIn('trusted_proxy',serve_settings(*args))

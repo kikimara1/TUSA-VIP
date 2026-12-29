@@ -1,4 +1,5 @@
 import unittest
+import server
 import test_site
 
 class Updates(unittest.TestCase):
@@ -68,6 +69,7 @@ class Updates(unittest.TestCase):
             self.assertEqual(api.call_args.kwargs['json']['receipt']['items'][0]['amount'],result['amount'])
         self.assertEqual(self.summary()['returned'],21000)
         self.assertEqual(self.summary()['retained'],29100)
+        self.assertEqual(self.state(self.user)['events'][0]['income'],291)
         self.assertEqual(self.summary()['balance'],0)
         self.assertIn('210,00',self.user.get('/api/finance.csv').get_data(as_text=True))
 
@@ -75,8 +77,9 @@ class Updates(unittest.TestCase):
         self.public_event()
         self.post(self.user,'circleJoin',expected=403)
         for c in [self.user,self.guest]:
-            self.post(c,'profile',dict(name='Ира',color='#123456',cover=0,hidden=False,legalRevision='22.1',interests='Кино'))
-            self.post(c,'circleJoin')
+            self.post(c,'profile',dict(name='Ира',color='#123456',cover=0,interests='Кино'))
+            self.post(c,'circleJoin',dict(legalRevision=server.LEGAL_REV,consent=True))
+            self.assertTrue(self.state(c)['me']['hidden'])
         friend=self.state(self.user)['people'][0]
         self.assertNotIn('email',friend)
         other=dict(id=friend['id'],body='тест')

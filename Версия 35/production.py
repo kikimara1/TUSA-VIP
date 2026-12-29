@@ -40,10 +40,8 @@ if __name__=='__main__':
     print('Настройки проверены.'+(' Вход в SMTP выполнен.' if args.smtp else ''))
     if not args.check:
         from waitress import serve
-        from server import create_app
+        from server import create_app, serve_settings
         import vault
         app=create_app(dict(DEMO=False,ADMIN_2FA=True,SHOP=None,KEY=None))
         vault.schedule(app.config)
-        serve(app,host='127.0.0.1',port=3000,trusted_proxy='127.0.0.1',
-              trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'},
-              max_request_body_size=6*1024*1024)
+        serve(app, **serve_settings(app.config['PUBLIC']))
