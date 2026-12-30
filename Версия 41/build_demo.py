@@ -34,4 +34,4 @@ with tempfile.TemporaryDirectory() as tmp:
         html=html.replace('url('+file.as_posix()+')','url(data:font/woff2;base64,'+font+')')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v36.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v41.html').write_text(html,encoding='utf8')

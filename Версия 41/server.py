@@ -1,4 +1,4 @@
-"""TUSA VIP v36. Times in the API are UTC milliseconds."""
+"""TUSA VIP v41. Times in the API are UTC milliseconds."""
 import attendance
 import legal
 import gate
@@ -144,6 +144,12 @@ CREATE TRIGGER IF NOT EXISTS clear_transfer AFTER DELETE ON bookings BEGIN
  DELETE FROM gifts WHERE event=old.event AND sender=old.user;
 END;
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT, stamp INTEGER);
+CREATE INDEX IF NOT EXISTS attempts_by_time ON attempts(stamp);
+CREATE INDEX IF NOT EXISTS attempts_by_ip ON attempts(ip,stamp);
+CREATE INDEX IF NOT EXISTS ticket_history ON bookings(user,event);
+CREATE INDEX IF NOT EXISTS scans_by_event ON bookings(event,used);
+CREATE INDEX IF NOT EXISTS sales_by_event ON orders(event,status,user);
+CREATE INDEX IF NOT EXISTS events_by_start ON events(status,date);
 """
 
 
@@ -367,23 +373,43 @@ def checkout(cfg, uid, eid=None, options=None):
         return {'url':payload['confirmation']['return_url']}
     if not isinstance(url,str) or not re.match(r'^https://[a-zA-Z0-9.-]+/',url):
         abort(502, 'Платёжная ссылка недоступна')
-    db().execute("UPDATE orders SET remote=?,url=? WHERE id=? AND status='pending' AND remote IS NULL",
-                 (data['id'], url, order['id']))
+    changed = db().execute("UPDATE orders SET remote=?,url=? WHERE id=? AND status='pending' AND remote IS NULL",
+                           (data['id'], url, order['id'])).rowcount
     db().commit()
+    if not changed:
+        # A concurrent retry or an earlier webhook already resolved this order.
+        current=one('SELECT status,url FROM orders WHERE id=?',(order['id'],))
+        if current['status']!='pending' or not current['url']:
+            return {'url':payload['confirmation']['return_url']}
+        return {'url':current['url']}
     return {'url': url}
 
 
-def reconcile(cfg, order):
-    if not order or not order['remote'] or order['status'] != 'pending':
+def reconcile(cfg, order, candidate=None):
+    if not order or order['status'] != 'pending':
         return
-    data = gateway(cfg, 'GET', '/'+order['remote'])
+    remote = order['remote'] or candidate
+    if not remote:
+        return
+    data = gateway(cfg, 'GET', '/'+remote)
     if not isinstance(data.get('amount'),dict) or not isinstance(data.get('metadata'),dict):
         abort(502,'Не удалось подтвердить платёж. Повторите проверку позже.')
     amount = data['amount']
-    if not (data.get('id') == order['remote'] and data.get('metadata', {}).get('order') == order['id']
+    if not (data.get('id') == remote and data.get('metadata', {}).get('order') == order['id']
             and amount.get('currency') == 'RUB' and amount.get('value') == f"{order['amount']}.00"
             and data.get('test') is cfg['TEST_SHOP']):
         abort(409, 'Параметры платежа не совпали. Свяжитесь с организатором сайта.')
+    if not order['remote']:
+        # A timeout can leave the local order without a provider ID. Only bind
+        # it after a verified final response, in the same transaction as issuance.
+        if data.get('status')!='canceled' and not (data.get('status')=='succeeded' and data.get('paid') is True):
+            abort(503,'ЮKassa ещё не подтвердила итоговый статус платежа')
+        changed=db().execute("""UPDATE orders SET remote=? WHERE id=? AND status='pending'
+                                AND (remote IS NULL OR remote=?)""",(remote,order['id'],remote)).rowcount
+        if not changed:
+            if not one('SELECT 1 FROM orders WHERE id=? AND remote=?',(order['id'],remote)):
+                abort(409,'Заказ уже связан с другим платежом')
+            return
     if data.get('status') == 'canceled':
         db().execute("UPDATE orders SET status='canceled' WHERE id=? AND status='pending'", (order['id'],))
     elif data.get('status') == 'succeeded' and data.get('paid') is True:
@@ -510,7 +536,10 @@ def create_app(options=None):
                 abort(403)
             if not request.is_json or request.headers.get('X-Tusa') != '2':
                 abort(403, 'Обновите страницу')
-        g.user = one('SELECT * FROM users WHERE id=? AND version=? AND blocked=0',
+        if session.get('uid') is None:
+            g.user=None
+        else:
+            g.user = one('SELECT * FROM users WHERE id=? AND version=? AND blocked=0',
                      (session.get('uid'), session.get('version')))
 
         if g.user:
@@ -571,6 +600,9 @@ def create_app(options=None):
         response.headers['Content-Security-Policy'] = ("default-src 'self'; img-src 'self' data: blob:"+tiles+"; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
         response.headers['X-Frame-Options']='DENY'
+        response.headers['Cross-Origin-Resource-Policy']='same-origin'
+        response.headers['Cross-Origin-Opener-Policy']='same-origin-allow-popups'
+        response.headers['X-Permitted-Cross-Domain-Policies']='none'
         response.headers['Permissions-Policy']='camera=(self), geolocation=(self), microphone=()'
         if cfg['PUBLIC']:
             response.headers['Strict-Transport-Security']='max-age=31536000'
@@ -1120,7 +1152,15 @@ def create_app(options=None):
             if order: finance.check_return(db(),order,cfg,gateway)
             return '',204
         remote = field(data['object'], 'id', 80)
-        reconcile(cfg, one('SELECT * FROM orders WHERE remote=?', (remote,)))
+        order=one('SELECT * FROM orders WHERE remote=?', (remote,))
+        if not order and data.get('event') in ('payment.succeeded','payment.canceled'):
+            # Notification metadata is only a lookup hint. The provider has to
+            # confirm the full order independently in reconcile().
+            metadata=data['object'].get('metadata')
+            key=metadata.get('order') if isinstance(metadata,dict) else None
+            if isinstance(key,str) and re.fullmatch(r'[0-9a-f]{32}',key) and re.fullmatch(r'[a-zA-Z0-9_-]+',remote):
+                order=one("SELECT * FROM orders WHERE id=? AND status='pending' AND remote IS NULL",(key,))
+        reconcile(cfg, order, remote)
         return '', 200
 
     def account_change(action,uid,d,me):
@@ -1378,7 +1418,8 @@ def create_app(options=None):
             db().commit()
             return {}
         if action=='read':
-            db().execute('UPDATE alerts SET seen=1 WHERE user=? AND id<=?',(uid,number(d,'id',1,2**53)))
+            query = 'UPDATE alerts SET seen=1 WHERE user=? AND id=?' if d.get('one') is True else 'UPDATE alerts SET seen=1 WHERE user=? AND id<=?'
+            db().execute(query,(uid,number(d,'id',1,2**53)))
             db().commit()
             return {}
         if action in ('publishPost','removePost'):
