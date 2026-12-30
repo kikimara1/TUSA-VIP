@@ -10,12 +10,28 @@ function browserRecord(store,method,value){
   open.onsuccess=()=>{
    const db=open.result
    const tx=db.transaction(store,method==='get'?'readonly':'readwrite')
-   const req=tx.objectStore(store)[method](value)
+   const table=tx.objectStore(store)
+   let req,conflict=false
+   if(store==='profiles'&&method==='put'){
+    // Read and replace in one IndexedDB transaction so two tabs cannot drop a booking.
+    req=table.get(value.id)
+    req.onsuccess=()=>{
+     const prior=req.result?.data
+     if((prior?.localRevision??0)!==value.data.localRevision-1||
+        (prior&&prior.account?.email!==value.data.account.email)){
+      conflict=true
+      tx.abort()
+      return
+     }
+     req=table.put(value)
+    }
+   }else req=table[method](value)
    tx.oncomplete=()=>{db.close();resolve(req.result)}
-   tx.onabort=()=>{db.close();reject(tx.error)}
+   tx.onabort=()=>{db.close();reject(conflict?new Error('Профиль изменён в другой вкладке. Выйдите и войдите снова, чтобы загрузить изменения.'):tx.error)}
   }
  }).catch(e=>{
-  if(e.name==='ConstraintError')throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
+  if(e instanceof Error&&e.name==='Error')throw e
+  if(e?.name==='ConstraintError')throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
   throw Error('Браузер не смог сохранить или прочитать данные. Проверьте доступ к хранилищу и свободное место.')
  })
 }
@@ -30,6 +46,8 @@ async function openProfile(action,d){
  let record=await browserRecord('accounts','get',email)
  if(action==='register'){
   if(record)throw Error('Этот email уже зарегистрирован. Выберите «Уже есть аккаунт».')
+  if(email.length>254||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw Error('Проверьте email')
+  if(!d.password?.trim()||[...d.password].length<10||[...d.password].length>128)throw Error('Пароль должен содержать от 10 до 128 символов')
   const salt=crypto.getRandomValues(new Uint8Array(16))
   const id=1000+crypto.getRandomValues(new Uint32Array(1))[0]
   if(!(d.adult&&d.privacy&&d.terms&&d.legalRevision===DEMO.legalRevision))throw Error('Подтвердите условия регистрации')
@@ -40,6 +58,7 @@ async function openProfile(action,d){
   throw Error('Проверьте почту и пароль')
  }
  const saved=await browserRecord('profiles','get',record.id)
+ if(saved&&saved.data?.account?.email!==email)throw Error('Не удалось открыть сохранённый профиль. Используйте другой демоаккаунт.')
  const profile=saved?.data??freshLocal()
  if(!saved)Object.assign(profile.account,{name:record.name,email,id:record.id,hidden:true})
  // Cached profiles created by older releases keep their account, never old legal text.
@@ -47,6 +66,9 @@ async function openProfile(action,d){
  profile.legal=DEMO.legal
  profile.promotion=DEMO.promotion
  profile.accepted??=record.accepted||[]
+ // Older releases allowed a booking under the temporary moderator (id 101).
+ // That role never had its own stored profile or wallet.
+ for(const item of profile.events)if(item.buyer===101)releaseLocalTicket(item)
  profile.me=profile.account
  return profile
 }
@@ -67,13 +89,25 @@ function demoGuest(n){
  return {name:['Алиса','Марк','Елена','Виктор','Соня'][n],tier:n===0?'VIP':'Standard',used:0,
   code:'DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}
 }
+function releaseLocalTicket(e){
+ if(e.joined)e.remaining=Math.min(e.cap,e.remaining+1)
+ Object.assign(e,{joined:false,ticket:null,group:[],meetCounts:[],companions:0,company:false,used:0})
+ for(const key of ['buyer','tier','amount','refund'])delete e[key]
+}
 async function simulate(action,d){
  const signingIn=['register','login'].includes(action)
  const l=signingIn?await openProfile(action,d):action==='logout'?freshLocal():structuredClone(local)
  if(action&&!l.me&&action!=='logout')throw Error('Войдите в аккаунт')
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
  const e=l.events.find(x=>x.id===d.id)
- if((action==='demoBuy'||action==='join')&&(!e||e.owner===l.me.id))throw Error('Нельзя купить билет на своё событие')
+ if(l.me?.admin&&['demoBuy','join','leave','demoPay','company','queue','unqueue','apply'].includes(action))
+  throw Error('Для этого действия вернитесь к участнику в профиле.')
+ if(action==='demoBuy'||action==='join'){
+  if(!e||e.status!=='approved'||e.date<=Date.now())throw Error('Запись на это событие закрыта')
+  if(e.owner===l.me.id)throw Error('Нельзя купить билет на своё событие')
+  if(e.remaining<=0||e.joined)throw Error('Нет мест или билет уже получен')
+  if(action==='join'&&e.price)throw Error('Выберите категорию билета')
+ }
  let admissionResult
  switch(action){
   case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
@@ -114,7 +148,7 @@ async function simulate(action,d){
   case 'story':l.stories.unshift({id:d.id,title:e.title,art:e.art,body:d.body});break
   case 'publishStory':l.stories.find(x=>x.id===d.id).approved=true;break
   case 'removeStory':l.stories=l.stories.filter(x=>x.id!==d.id);break
-  case 'read':l.alerts.forEach(a=>a.seen=true);break
+  case 'read':l.alerts.filter(a=>!d.one||a.id===d.id).forEach(a=>a.seen=true);break
   case 'editLive':e.revision=d;break
   case 'publishEdit':Object.assign(e,e.revision);delete e.revision;break
   case 'denyEdit':delete e.revision;break
@@ -213,16 +247,22 @@ async function simulate(action,d){
    if(d.promo&&!/^[А-ЯЁA-Z0-9_-]{1,32}$/.test(d.promo))throw Error('Используйте буквы, цифры, дефис или подчёркивание')
    e.promo=d.promo
    break
-  case 'demoBuy':
-   if(!e.remaining||e.joined)throw Error('Нет мест или билет уже получен')
-   if(d.promo&&d.promo.toUpperCase()!==(e.demo?'PULSE':e.promo))throw Error('Промокод не подходит')
-   if(!e.joined&&e.remaining>0){
-    e.buyer=l.me.id;e.remaining--;e.joined=true;e.used=0;e.ticket='DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();e.tier=d.tier
-    e.amount=Math.max(1,Math.floor(({Standard:e.price,VIP:e.vip,'Early Bird':e.early}[d.tier])*(d.promo?.length?0.9:1)))
+  case 'demoBuy':case 'join':{
+   if(action==='demoBuy'){
+    const base=({Standard:e.price,VIP:e.vip,'Early Bird':e.date>Date.now()+86400000?e.early:0})[d.tier]
+    if(!Number.isFinite(base)||base<=0)throw Error('Тариф уже недоступен. Выберите другой билет.')
+    if(d.promo&&d.promo.toUpperCase()!==(e.demo?'PULSE':e.promo))throw Error('Промокод не подходит')
+    e.tier=d.tier
+    e.amount=d.promo?Math.max(1,Math.floor(base*90/100)):base
    }
+   e.buyer=l.me.id;e.remaining--;e.joined=true;e.used=0;e.queued=false
+   e.ticket='DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
    break
-  case 'join':if(!e.joined&&e.remaining>0){e.buyer=l.me.id;e.remaining--;e.joined=true;e.used=0;e.ticket='DEMO-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()}break
-  case 'leave':if(e.joined){e.remaining++;e.joined=false;e.ticket=null;e.group=[];e.meetCounts=[];e.companions=0;e.company=false}break
+  }
+  case 'leave':
+   if(!e?.joined||e.used||e.buyer!==undefined&&e.buyer!==l.me.id)throw Error('Нельзя отменить эту запись')
+   releaseLocalTicket(e)
+   break
   case 'like':case 'unlike':e.liked=action==='like';break
   case 'approve':case 'reject':case 'cancel':
    e.status={approve:e.releaseAt>Date.now()?'scheduled':'approved',reject:'rejected',cancel:'canceled'}[action]
@@ -234,6 +274,7 @@ async function simulate(action,d){
  if(l.me?.id===l.account.id)l.account=l.me
  l.users=[l.account]
  if(l.me&&action&&!signingIn&&action!=='demoAdmin'&&action!=='demo'){
+  l.localRevision=(l.localRevision??0)+1
   await browserRecord('profiles','put',{id:l.account.id,data:{...l,me:null}})
  }
  local=l
@@ -247,7 +288,7 @@ async function simulate(action,d){
    item.photo=fields.includes('photo')?l.account.photo:null
    item.host=fields.includes('name')||item.owner===view.me?.id?l.account.name:'Организатор №'+l.account.id
   }
-  if(!view.me||item.buyer!==undefined&&view.me.id!==item.buyer){item.joined=false;item.ticket=null;item.company=false;item.group=[]}
+  if(!view.me||view.me.admin||item.buyer!==undefined&&view.me.id!==item.buyer){item.joined=false;item.ticket=null;item.company=false;item.group=[]}
   if(item.private&&!item.joined&&!view.me?.admin&&item.owner!==view.me?.id){item.lat=item.lng=null;item.place='Адрес после получения билета'}
  }
  return view

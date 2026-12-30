@@ -26,6 +26,9 @@ with tempfile.TemporaryDirectory() as tmp:
     html=html.replace('<link rel="stylesheet" href="assets/studio.css">','<style>'+Path('assets/studio.css').read_text()+'</style>')
     wide=base64.b64encode(Path('assets/pulse-wide.webp').read_bytes()).decode()
     html=html.replace('url(pulse-wide.webp)','url(data:image/webp;base64,'+wide+')')
+    for file in ('pulse42.webp','solar42.webp'):
+        encoded = base64.b64encode((Path('assets')/file).read_bytes()).decode()
+        html=html.replace('url('+file+')','url(data:image/webp;base64,'+encoded+')')
     for name in ('leaflet','qrcode','jsQR','admission','atlas'):
         js=Path('assets/'+name+'.js').read_text().replace('</script>',r'<\/script>')
         html=html.replace('<script src="assets/'+name+'.js"></script>', '<script>'+js+'\n</script>')
@@ -34,4 +37,4 @@ with tempfile.TemporaryDirectory() as tmp:
         html=html.replace('url('+file.as_posix()+')','url(data:font/woff2;base64,'+font+')')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v37.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v42.html').write_text(html,encoding='utf8')

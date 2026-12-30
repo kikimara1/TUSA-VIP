@@ -51,7 +51,7 @@ def main():
         app=make_preview(tmp,urls)
         room=app.config['ROOM']
         host_url=f"http://127.0.0.1:{args.port}/#host={room['host']}"
-        print('TUSA 37 — временный тест без платежей. Только вымышленные данные.')
+        print('TUSA 42 — временный тест без платежей. Только вымышленные данные.')
         print('Ведущий (не пересылайте эту ссылку):',host_url)
         if urls:
             print('Гости:',', '.join(urls))
