@@ -8,7 +8,7 @@ from server import create_app
 
 with tempfile.TemporaryDirectory() as tmp:
     app = create_app(dict(DATABASE=Path(tmp)/'demo.sqlite', DEMO=True, SHOP=None, KEY=None,
-                          OPERATOR='', PUBLIC='', TEST_SHOP=False, PRICE=499, PRO_PRICE=999, FEE_BPS=0))
+                          OPERATOR='', PUBLIC='', TEST_SHOP=False, PRICE=499, PRO_PRICE=999, FEE_BPS=500))
     state = app.test_client().get('/api').get_json()
     assert len(state['events']) == 10 and not state['me']
     state.update(mail=False,telegram=False,legal=legal.pack(offline=True))
@@ -37,4 +37,4 @@ with tempfile.TemporaryDirectory() as tmp:
         html=html.replace('url('+file.as_posix()+')','url(data:font/woff2;base64,'+font+')')
     for file in Path('assets').glob('*.LICENSE'):
         html+='\n<!-- '+file.name+'\n'+file.read_text().replace('-->', '–>')+' -->'
-    Path('TUSA-Neon-v46.html').write_text(html,encoding='utf8')
+    Path('TUSA-Neon-v51.html').write_text(html,encoding='utf8')

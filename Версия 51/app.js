@@ -48,7 +48,7 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const btn=(action,text,classes='',id='')=>`<button class="${classes}" data-do="${action}" data-id="${id}">${text}</button>`
 const photo=i=>`<span class="photo${i===0?' pulse':''}" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`
 const date=(t,full=false)=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:full?'long':'short',year:full?'numeric':undefined,hour:'2-digit',minute:'2-digit'})
-const active=()=>me?.until>Date.now()
+const active=()=>me?.until>Date.now()&&!me.planCanceled
 const avatar=u=>u.photo?`<img class="avatar" alt="Аватар" style="--ring:${u.color}" src="${offline?u.photo:'/avatar/'+u.id}">`:`<span class="avatar" style="--ring:${u.color}">${esc(Array.from(u.name)[0])}</span>`
 const price=()=>state.price+' ₽'
 const published=e=>e.status==='approved'&&e.date>Date.now()
@@ -169,6 +169,7 @@ async function load(){
   legalPack=await res.json()
   if(legalPack.revision!==state.legalRevision)throw Error('Документы обновились. Обновите страницу.')
  }
+ if(state.me?.id!==me?.id)skippedShows.clear()
  if(me&&state.me?.id!==me.id){
   resume=null;demoCode=null
   chatDrafts.clear()
@@ -314,6 +315,7 @@ function card(e){
  <button class="open" data-do="detail" data-id="${e.id}"><span class="tileCover">${artwork(e)}<span class="priceMark">${esc(badge)}</span></span>
  ${e.reason?'<small class="why">'+esc(e.reason)+'</small>':''}<span class="date">${icon("calendar")}${date(e.date)}${e.demo?'<small class="demoTile">Демо</small>':''}</span><strong>${esc(e.title)}</strong>
  <small class="tilePlace">${icon("pin")}${esc(e.city)} · ${esc(e.place)}</small>${e.companions&&published(e)?'<small class="why">Ищут компанию · '+e.companions+'</small>':''}<span class="badge">${esc(badge)}</span></button>
+ ${filterMode==='mine'&&personalized()?btn('explain',icon('spark')+' Почему здесь','explain clear',e.id):''}
  ${published(e)?`<button class="save circle" aria-label="В избранное" aria-pressed="${!!e.liked}" data-do="${e.liked?'unlike':'like'}" data-id="${e.id}">${icon('heart')}</button>`:''}</article>`
 }
 const grid=events=>events.length?'<div class="grid">'+events.map(card).join('')+'</div>':'<div class="empty"><h3>Здесь пока пусто</h3>'+btn('home','Смотреть всю афишу','primary')+'</div>'
@@ -367,7 +369,7 @@ pop.addEventListener('click',ev=>{if(ev.target.closest('button'))hideProfile()})
 function profileMenu(){
  hideProfile()
  pop.innerHTML=me?'<div class="menuName">'+avatar(me)+'<div><b>'+esc(me.name)+'</b><small>'+mailLabel()+'</small></div></div>'+
- btn('account',icon('user')+'Мой профиль')+btn('plans',icon('ticket')+'Мои билеты')+
+ btn('account',icon('user')+'Мой профиль')+btn('finance',icon('crown')+'Подписка и доход')+btn('plans',icon('ticket')+'Мои билеты')+
  (staffEvents().length?btn('doorList',icon('scan')+'Контроль входа','mailLink'):'')+
  btn('likes',icon('heart')+'Избранное')+btn('circle',icon('user')+'Друзья')+((offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
  btn('logout','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg>Выйти из профиля'):''
@@ -504,8 +506,12 @@ function render(){
  if(filterMode==='tonight')events=events.filter(e=>e.date<day(1)&&new Date(e.date).getHours()>=18)
  let advice=''
  if(filterMode==='mine'){
-  events=personalized()?suggestions(events):events.filter(e=>!e.joined&&!hosted(e)&&e.remaining>0)
+  events=personalized()?suggestions(events.filter(e=>!skippedShows.has(e.id))):events.filter(e=>!e.joined&&!hosted(e)&&e.remaining>0)
   advice=!personalized()?'Подбор по интересам выключен. Показаны доступные встречи. '+btn('privacyCenter','Настроить подбор','clear link'):events[0]?.reason?'Сначала самые близкие совпадения. Учитываем интересы, избранное и подписки.':'Пока нет совпадений. Добавляйте события в избранное, чтобы настроить подборку. А пока — ближайшие встречи со свободными местами.'
+ }
+ if(filterMode==='mine'){
+  if(personalized()&&skippedShows.size)advice+=' '+btn('restoreShows','Вернуть скрытые · '+skippedShows.size,'clear link')
+  if(me&&personalized())advice+=' '+btn('edit','Изменить интересы','clear link')
  }
  if(filterMode==='near')events=events.filter(e=>nearbyIds.has(e.id))
  if(filterMode==='free')events=events.filter(e=>!e.price&&e.remaining>0)
@@ -639,9 +645,20 @@ function meeting(e){
  if(current)text+='<p><b>Ваша встреча · '+date(e.date-current*900000,true)+'</b><br>'+esc(e.group?.join(' · '))+'</p>'+btn('meetLeave','Покинуть группу','wide',e.id)
  return text+'</div>'
 }
+const skippedShows=new Set()
+function explainMatch(id){
+ const e=eventBy(id)
+ if(!e||!personalized())return privacyCenter()
+ const match=suggestions([e])[0]
+ show('<h2>Почему это событие</h2><p>'+esc(e.title)+'</p><div class="matchReasons">'+
+  (match?.reasons?.map(([reason,n])=>'<p><span>'+esc(reason)+'</span><b>+'+n+'</b></p>').join('')||'<p>Подходящих совпадений пока нет. Встреча доступна для записи.</p>')+
+  '</div><p class="localHint">Сначала идут события с большим числом баллов, при равенстве — ближайшие по времени. Сортировку можно изменить в фильтрах.</p>'+
+  btn('detail','К событию','primary wide',id)+btn('skipShow','Скрыть из подборки до выхода','wide',id)+
+  (me?btn('edit','Изменить интересы','wide'):'')+btn('privacyCenter','Настройки подбора','wide'))
+}
 function suggestions(events){
  const words=str=>String(str||'').toLowerCase().replaceAll('ё','е').split(/[^а-яa-z0-9]+/).filter(t=>t.length>=3)
- const interests=words([me?.interests,state.prefs?.styles].join(' '))
+ const interests=[...new Set(words([me?.interests,state.prefs?.styles].join(' ')))]
  const liked=new Set(state.events.filter(e=>e.liked||e.joined).map(e=>e.genre))
  const themes=[
   ['Вечеринки','Фестивали','Хаус','Техно','На крыше'],
@@ -655,8 +672,12 @@ function suggestions(events){
   const following=state.following?.includes(e.owner)
   const similar=liked.has(e.genre)
   const related=themes.some(group=>group.includes(e.genre)&&group.some(g=>liked.has(g)))
-  const reason=following?'Вы подписаны на организатора':hits.length?'Ваш интерес · '+hits[0]:similar?'Знакомый формат · '+e.genre:related?'Похоже на ваш выбор':''
-  return {...e,reason,score:(following?5:0)+(similar?2:related?1:0)+Math.min(4,hits.length*2)}
+  const reasons=[]
+  if(following)reasons.push(['Подписка на организатора',5])
+  if(similar)reasons.push(['Знакомый формат · '+e.genre,2])
+  else if(related)reasons.push(['Похожий формат · '+e.genre,1])
+  if(hits.length)reasons.push(['Ваши интересы · '+hits.slice(0,2).join(', '),Math.min(4,hits.length*2)])
+  return {...e,reasons,reason:reasons[0]?.[0],score:reasons.reduce((s,r)=>s+r[1],0)}
  }).filter(e=>e.score).sort((a,b)=>b.score-a.score||a.date-b.date)
  return ranked.length?ranked:pool.sort((a,b)=>a.date-b.date)
 }
@@ -792,7 +813,7 @@ function auth(signup=false){
  ${signup?'<details class="rules"><summary>Условия и обработка данных</summary>'+policies()+'</details><label><input type="checkbox" name="terms" required> Принимаю условия использования</label><label><input type="checkbox" name="privacy" required> Ознакомился с политикой обработки данных</label><label><input type="checkbox" name="adult" required> Мне исполнилось 18 лет</label>':''}
  ${submit(signup?'Зарегистрироваться':'Войти')}</form>`+btn(signup?'login':'register',signup?'Уже есть аккаунт':'Создать аккаунт','wide')+(!signup&&!offline&&state.mail?btn('forgot','Забыли пароль?','wide'):'')+(state.telegram?btn('telegram','Войти через Telegram','wide'):''))
 }
-function plan(){plans()}
+function plan(){return me?.until?go('finance'):plans()}
 function calendarFile(e,minutes){
  if(!e||!published(e))return error(Error('Событие уже недоступно'))
  if(minutes&&e.date-minutes*60000<=Date.now())return error(Error('Время напоминания уже прошло. Выберите другой вариант.'))
@@ -916,20 +937,73 @@ function calculate(){
  $('#projection').innerHTML=moneyLine('Выручка',gross)+moneyLine('Комиссия · '+feeLabel(),fees)+moneyLine('Организатору',gross-fees)
 }
 
-function reportExample(){
- const shows=[
-  {title:'Джаз на крыше',sold:20,gross:1600000,returned:80000,reviewing:0,fees:76000,date:Date.now()-3*86400000},
-  {title:'Ночь настолок',sold:12,gross:480000,returned:0,reviewing:40000,fees:22000,date:Date.now()+86400000}
- ]
- return '<details class="moneyBox demoSales"><summary>Пример отчёта по двум встречам</summary>'+
-  '<small>Учебные данные с комиссией 5%. Ставка калькулятора задаётся отдельно.</small>'+
-  moneyLine('Продажи билетов',2080000)+moneyLine('Возвращено',80000)+moneyLine('Возврат на проверке',40000)+
-  moneyLine('Комиссия',98000)+moneyLine('Начислено',1862000)+shows.map(eventReport).join('')+'</details>'
+const paidTerm=()=>me?.until>Date.now()
+const canceledTerm=()=>paidTerm()&&me.planCanceled
+const tierName=()=>me?.pro>Date.now()?'PRO':'VIP'
+function planStatus(){
+ if(canceledTerm())return 'Отменена'
+ if(active())return 'Активна'
+ return me.until?'Срок истёк':'Нет подписки'
+}
+function subscriptionCard(){
+ const paid=paidTerm(),paused=canceledTerm()
+ const details=paid?
+   (paused?'Восстановление бесплатно до ':'Действует до ')+date(me.until,true):
+   (me.until?'Закончилась '+date(me.until,true):'От '+price()+' за 30 дней')
+ const actions=paused?btn('restorePlan','Восстановить бесплатно','primary'):
+  btn('tariffs',paid?'Продлить':'Выбрать тариф','primary')+(paid?btn('cancelPlan','Отменить подписку','endPlan'):'')
+ const waiting=state.orders?.some(o=>!o.event&&o.status==='pending')
+ return '<section class="planPass moneyBox">'+
+   '<div class="passLine">'+icon('crown')+'Моя подписка<span class="passState '+(active()?'on':'')+'">'+planStatus()+'</span></div>'+
+   '<h3>'+(paid?tierName():'Организатор')+'</h3>'+
+   '<b>'+details+'</b>'+
+   (paid&&me.pro>Date.now()&&me.pro<me.until?'<small>PRO до '+date(me.pro,true)+', далее VIP</small>':'')+
+   '<p>'+(paused?'Создание событий отключено. Управление билетами и выплаты доступны.':
+    paid?'Продление '+tierName()+' на 30 дней — '+(pro()?state.proPrice:state.price)+' ₽. Автосписаний нет.':'Создавайте свои события и продавайте билеты. Продление вручную.')+'</p>'+
+   '<div class="planButtons">'+actions+'</div>'+
+   (waiting?btn('tariffs','Проверить незавершённую оплату','wide'):'')+'</section>'
+}
+function confirmPlan(cancel){
+ if(!paidTerm()||cancel===!!me.planCanceled)return go('finance')
+ const command=cancel?'cancelPlan':'restorePlan'
+ const deadline=date(me.until,true)
+ const copy=cancel?
+  '<p>Создание и повторная отправка событий на модерацию'+(pro()?' и продвижение PRO':'')+' отключатся сразу. Опубликованные события, билеты, проверка QR и выплаты сохранятся.</p>'+
+  '<p>Восстановить доступ бесплатно можно до '+deadline+'. Отмена не оформляет возврат денег. Автосписаний нет.</p>'+
+  (state.orders?.some(o=>!o.event&&o.status==='pending')?'<p>У вас есть незавершённый платёж. Если он пройдёт, подписка снова станет активной.</p>':''):
+  '<p>Доступ снова будет действовать до '+deadline+'. Срок останется прежним. Доплачивать не нужно.</p>'
+ show('<section id="planConfirm"><h2>'+(cancel?'Отменить подписку?':'Восстановить подписку?')+'</h2>'+copy+
+   btn('close',cancel?'Оставить подписку':'Назад',cancel?'wide primary':'wide')+
+   btn('applyPlan',cancel?'Да, отменить подписку':'Восстановить бесплатно',cancel?'wide danger':'wide primary')+'</section>')
+ const expected={account:me.id,until:me.until,revision:me.planRevision||0}
+ $('#planConfirm [data-do=applyPlan]').onclick=()=>save(command,expected)
+}
+function rehearsalReport(){
+ // Only synthetic guests added by the signed-in organizer in the standalone file.
+ const events=state.events.filter(e=>hosted(e)&&e.demoGuests?.length&&e.status==='approved').map(e=>{
+  const prices=e.demoGuests.map(g=>g.tier==='VIP'?e.vip:e.price)
+  return {title:e.title,date:e.date,sold:prices.length,gross:prices.reduce((s,p)=>s+p*100,0),
+   fees:prices.reduce((s,p)=>s+ticketFee(p),0),returned:0,reviewing:0,retained:0}
+ })
+ const sum=k=>events.reduce((s,e)=>s+e[k],0)
+ return {events,sold:sum('sold'),gross:sum('gross'),fees:sum('fees'),net:sum('gross')-sum('fees'),returned:0,reviewing:0}
+}
+function earningsCard(r){
+ const share=x=>100*x/Math.max(1,r.gross)
+ const mode=offline?'Учебные билеты':state.room?'Тестовая комната':state.test?'Тестовый магазин':'За всё время'
+ return '<section class="moneyBox earnings"><div class="passLine">'+icon('ticket')+'Доход с билетов<small>'+mode+'</small></div>'+
+  '<strong id="earned">'+rub(r.net)+'</strong><small>После комиссии и возвратов · до налогов</small>'+
+  '<div class="splitRevenue" aria-hidden="true"><i style="width:'+share(r.net)+'%"></i><i style="width:'+share(r.fees)+'%"></i><i style="width:'+share(r.returned+r.reviewing)+'%"></i></div>'+
+  moneyLine('Продажи · '+r.sold+' бил.',r.gross)+moneyLine('Комиссия сервиса',-r.fees||0)+
+  moneyLine('Возвращено',-r.returned||0)+(r.reviewing?moneyLine('Возвраты на проверке',-r.reviewing):'')+
+  '<p>'+(offline?'Демобилеты · комиссия '+feeLabel()+'. Выплаты недоступны.':
+    'Комиссия для новых продаж — '+feeLabel()+'. Для проданных билетов действует ставка на момент заказа.')+'</p></section>'
 }
 
 async function financePage(){
  const user=me.id
- page.innerHTML='<div class="box" id="loadingMoney">Получаем данные о продажах…</div>'
+ page.innerHTML='<div class="bar title financeTitle"><h2>Подписка и доход</h2><div>'+btn('refreshMoney','Обновить','clear')+btn('account','В профиль')+'</div></div>'+
+  '<div class="subscriptionGrid">'+subscriptionCard()+'<div id="earnings"><div class="moneyBox" role="status" id="loadingMoney">Получаем данные о продажах…</div></div></div><div id="settlements"></div>'
  const marker=$('#loadingMoney')
  try{
   let report
@@ -937,28 +1011,29 @@ async function financePage(){
    const response=await fetch('/api/finance',{cache:'no-store'})
    if(!response.ok)throw Error()
    report=await response.json()
+   if(report.owner!==user)throw Error()
   }
   if(!marker.isConnected||me?.id!==user)return
-  const sales=report?.events||[]
+  const income=report||rehearsalReport()
+  const sales=income.events
   const canRequest=report&&report.balance>0&&!report.reserved
-  const heading='<div class="bar title"><h2>Финансы</h2>'+btn('account','В профиль','clear')+'</div>'
-  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h2>Доход от событий</h2><p>Рассчитайте выручку для своей встречи. На сервере здесь появятся реальные продажи, возвраты и заявки на выплату.</p>'+btn('create','Создать событие','primary')+'</section>':
+  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h3>Как проверить расчёт</h3><p>Добавьте тестовую вечеринку в профиле. Доход считается по тарифам вымышленных гостей. Реальных списаний и выплат здесь нет.</p>'+
+   (active()&&state.events.some(hosted)?btn('account','Мои события','wide'):active()?btn('sampleEvent','Добавить тестовую вечеринку','wide primary'):canceledTerm()?btn('restorePlan','Восстановить доступ','wide'):btn('tariffs','Попробовать подписку','wide'))+'</section>':
    '<section class="moneyBox wallet"><small>'+(state.test?'Тестовый магазин · ':'')+'Доступно к выплате</small><h2>'+rub(Math.max(0,report.balance))+'</h2>'+
    (report.balance<0?moneyLine('К зачёту из будущих продаж',-report.balance):'')+
    moneyLine('Ожидает начисления',report.held-report.retained)+(report.retained?moneyLine('Удержано до ручной сверки',report.retained):'')+moneyLine('В заявках',report.reserved)+moneyLine('Переведено',report.sent)+
    (canRequest?btn('payoutRequest','Запросить выплату','primary wide',report.balance):'')+
    '<p>Сумма доступна через 24 часа после начала события. Открытые возвраты исключены из расчёта.</p></section>'
-  const breakdown=report?'<section class="moneyBox"><h3>За всё время</h3>'+moneyLine('Продажи билетов',report.gross)+
-   moneyLine('Возвращено',report.returned)+moneyLine('Возврат на проверке',report.reviewing)+moneyLine('Комиссия',report.fees)+moneyLine('Начислено',report.net)+
-   (sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':'')+'</section>':''
-  page.innerHTML=heading+'<div class="walletGrid">'+main+breakdown+calculator()+'</div>'+
-   (offline?reportExample():sales.length?incomeGraph(report):'')+
+  const download=report&&sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':''
+  $('#earnings').innerHTML=earningsCard(income)
+  $('#settlements').innerHTML='<div class="walletGrid">'+main+calculator()+'</div>'+download+
+   (sales.length?incomeGraph(income):'')+
    (sales.length?'<h3 class="stamp">По событиям</h3>'+sales.map(eventReport).join(''):'')+
    (report?.history.length?'<h3 class="stamp">История выплат</h3><section class="moneyBox">'+report.history.map(t=>transferRow(t)).join('')+'</section>':'')
   $('.estimator').oninput=calculate
   calculate()
  }catch{
-  if(marker.isConnected)page.innerHTML='<div class="box">Не удалось загрузить расчёты. '+btn('finance','Повторить','primary')+'</div>'
+  if(marker.isConnected)marker.innerHTML='Не удалось загрузить расчёты. '+btn('refreshMoney','Повторить','primary')
  }
 }
 
@@ -974,14 +1049,16 @@ function profile(){
  page.innerHTML=`<div class="profileTop"><h2>Мой профиль</h2>${state.events.some(hosted)?btn('studio',icon('grid')+' Организатор','studioLink'):''}${btn('logout','Выйти из аккаунта')}</div>${ownerShortcuts()}<section class="profile shade" data-frame="${esc(state.prefs?.frame)}">${state.background?'<img class="posterFile" src="'+(offline?esc(state.background):'/background')+'" alt="">':photo(me.cover)}${avatar(me)}
  <h2>${esc(me.name)}</h2>${state.myHandle?'<b>@'+esc(state.myHandle)+'</b>':''}<div class="break">${state.room?'':esc(me.city)+' · '+esc(me.email)+' · '}Профиль №${me.id}</div><p class="${me.verified?'verified':''}">${mailLabel()}</p><p>${esc(me.bio)}</p>
  <div class="taste">${[state.prefs?.styles,me.interests].filter(Boolean).join(',').split(',').map(s=>s.trim()).filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join('')}</div><p> ${me.music?'<a target="_blank" rel="noopener" href="'+esc(me.music)+'">♫ Моя музыка</a>':''}</p>
- <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit','Оформить профиль')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Финансы')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
+ <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit',icon('spark')+' Оформить профиль','primary')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Подписка и доход')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
 
- ${profileLinks()}${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
- <div class="box bar membership"><div><h3>${icon('crown')} ${pro()?'PRO до '+date(me.pro,true)+' · ':''}Подписка организатора</h3>${active()?'Активна до '+date(me.until,true):'Создавайте свои события за '+price()+' на 30 дней'}</div>
- ${btn('plan',active()?'Продлить':'О подписке','primary')}</div>
+ ${ticketShortcut(state.events)}${profileLinks()}
+ <div class="myActions">${btn('followedCreators',icon('users')+' Мои подписки')}${btn('jumpHistory',icon('clock')+' История')}${btn('chats',icon('talk')+' Чаты')}${btn('privacyCenter',icon('sliders')+' Настройки')}</div>
+ ${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
+ <div class="box bar membership"><div><h3>${icon('crown')} Подписка организатора</h3>${paidTerm()?tierName()+' · '+(active()?'до '+date(me.until,true):'Отменена'):planStatus()}</div>
+ ${btn('finance','Управление и доход','primary')}</div>
  <section class="bar box"><div><h3>${icon('users')} Друзья и компания</h3>${state.discover?'Друзей · '+state.people.filter(p=>p.accepted).length:'Найдите тех, кто разделяет ваши интересы'}</div>${btn('circle','Открыть')}</section>
  ${supportPanel()}${hostPanel()}${orderHistory()}
- <details class="box"><summary>Витрина и история посещений</summary>
+ <details class="box" id="myVisits"><summary>Витрина и история посещений</summary>
  <p>${state.events.some(e=>e.used)?'Первый выход':'Первый выход · после проверки билета на входе'}${state.events.some(hosted)?' · Организатор':''}</p>
  ${state.events.filter(e=>e.used).sort((a,b)=>b.date-a.date).map(e=>btn('detail',esc(e.title)+' · '+date(e.date,true),'wide',e.id)).join('')||'Пока нет посещений'}</details>
  ${organizerPanel()}<div class="title bar"><h2>Мои события</h2>${btn('create','＋ Создать','primary')}</div>`+grid(state.events.filter(hosted))
@@ -1132,7 +1209,7 @@ function create(e,template){
 }
 function admin(){
  const queue=state.events.filter(e=>(e.status==='pending'||e.revision)&&e.date>Date.now())
- page.innerHTML=`<h2>Управление сайтом</h2>${supportPanel()}${hostQueue()}${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
+ page.innerHTML=`<h2>Управление сайтом</h2><div class="adminLaunch">${btn('casesDesk',icon('sliders')+' Жалобы · '+state.reports.length,'primary')}${btn('jumpQueue',icon('grid')+' На проверке · '+queue.length)}</div>${supportPanel()}${hostQueue()}${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div id="approvalQueue" class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
  ${queue.length?grid(queue):'<p>Все заявки рассмотрены.</p>'}
  <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.trusted?btn('revokeHost','Отозвать проверку','',u.id):''}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
  <details class="box"><summary>Последние платежи</summary>${state.sales.map(o=>'<p>#'+o.user+' · '+o.amount+' ₽ · '+payments[o.status]+' · '+date(o.created,true)+'</p>').join('')||'<p>Платежей пока нет</p>'}</details>
@@ -1172,6 +1249,10 @@ async function save(action,data={}){
   modal.close()
   await load()
   if(['second','login','register','demo','profile','create','demoPay','roomPlan','verify'].includes(action))go('account')
+  if(action==='cancelPlan'||action==='restorePlan'){
+   if(me?.id===data.account)notify(action==='cancelPlan'?'Подписка отменена':'Доступ восстановлен')
+   return
+  }
   if(action.startsWith('support'))return helpThread(result.thread||data.id||state.cases[0].id)
   if(['circleJoin','circleQuit','befriend','dropFriend','acceptFriend'].includes(action))return circle()
   if(action==='sampleEvent'||action==='demoGuest'){
@@ -1237,6 +1318,7 @@ async function save(action,data={}){
   }
   if(action==='story')notify('История отправлена на проверку')
   if(action==='queue'||action==='unqueue')notify(action==='queue'?'Вы в листе ожидания':'Ожидание отключено')
+  if(['reopen','resolve'].includes(action))return casesDesk(action==='resolve'?'history':'open')
   if(action==='report')notify('Жалоба отправлена')
   if(data.event||action==='demoBuy'||action==='join'){
    go('plans')
@@ -1249,12 +1331,16 @@ async function save(action,data={}){
   if(e.status===401&&me){
    // Remove private data before showing a new login. Never let a stale click
    // re-render another person's wallet after the server expires the session.
-   chatDrafts.clear();resume=null;demoCode=null
+   chatDrafts.clear();skippedShows.clear();resume=null;demoCode=null
    stopCamera();forgetPosition();streetTiles=false
    me=null;section='home'
    state={me:null,events:[],alerts:[],mail:state.mail,telegram:state.telegram,legalRevision:state.legalRevision}
    refreshCities();render()
    auth();error(Error('Сессия истекла. Войдите снова.'))
+  }else if(['cancelPlan','restorePlan'].includes(action)&&e.status===409){
+   modal.close()
+   await load().catch(error)
+   notify('Статус подписки изменился. Проверьте кабинет.')
   }else if(action==='verify'&&!modal.open){
    show('<h2>Проверка не завершена</h2><p>'+esc(e.message)+'</p>'+
     (e.status===404?'':btn('retryVerify','Проверить ещё раз','primary wide'))+
@@ -1330,6 +1416,26 @@ document.addEventListener('click',async ev=>{
   case 'chatBottom':
    resetChatSearch()
    $('#messages').scrollTop=$('#messages').scrollHeight;return
+  case 'explain':return explainMatch(id)
+  case 'skipShow':skippedShows.add(id);modal.close();render();return
+  case 'restoreShows':skippedShows.clear();return render()
+  case 'casesDesk':return casesDesk()
+  case 'jumpQueue':return $('#approvalQueue')?.scrollIntoView({block:'start'})
+  case 'caseDecision':return save('resolve',{id,decision:b.closest('article').querySelector('select').value})
+  case 'reopen':return save('reopen',{id})
+  case 'jumpHistory':{
+   const visit=$('#myVisits')
+   if(visit){visit.open=true;visit.scrollIntoView({block:'start'})}
+   return
+  }
+  case 'followedCreators':{
+   const list=new Map()
+   for(const e of state.events)if(e.status==='approved'&&state.following?.includes(e.owner)&&(!list.has(e.owner)||published(e)&&!published(list.get(e.owner))))list.set(e.owner,e)
+   show('<h2>Мои подписки</h2><p class="localHint">Организаторы, чьи события доступны вам сейчас.</p>'+
+    ([...list.values()].map(e=>btn('hostPage',artwork(e)+'<span>'+esc(e.host)+'<small>В афише · '+visible().filter(x=>x.owner===e.owner).length+'</small></span>'+icon('right'),'wide chatLine',e.id)).join('')||
+    '<p>Здесь появятся организаторы, на которых вы подпишетесь со страницы события.</p>'+btn('home','Смотреть афишу','primary wide')))
+   return
+  }
   case 'quickNav':return quickNav()
   case 'top':return window.scrollTo(0,0)
   case 'resetSearch':seatsOnly=false;orderBy='date';$('#query').value='';filterMode='all';category=chosen='';period=cost=offset=slide=0;render();$('#query').focus();return
@@ -1350,7 +1456,7 @@ document.addEventListener('click',async ev=>{
   case 'privacyCenter':return privacyCenter()
   case 'personalize':
    try{localStorage.setItem(preferenceKey(),personalized()?'off':'on')}catch{return notify('Настройки браузера недоступны')}
-   render();return privacyCenter()
+   skippedShows.clear();render();return privacyCenter()
   case 'streetToggle':changeStreets();return privacyCenter()
   case 'streetMap':return changeStreets()
   case 'clearDrafts':{
@@ -1569,6 +1675,10 @@ document.addEventListener('click',async ev=>{
   case 'historyMore':return searchHistory($('#historyBox'),true)
   case 'guestFilter':{const panel=$('#guestPanel');if(panel){panel.filter=b.dataset.id;renderGuests(panel)}return}
   case 'plan':return plan()
+  case 'tariffs':return plans()
+  case 'cancelPlan':case 'restorePlan':return confirmPlan(action==='cancelPlan')
+  case 'applyPlan':return
+  case 'refreshMoney':return load().catch(error)
   case 'edit':return edit()
   case 'password':return show('<h2>Смена пароля</h2><form data-form="password">'+input('Текущий пароль','old','',128,'password')+input('Новый пароль','password','',128,'password','minlength="10" required')+submit('Изменить пароль')+'</form>')
   case 'detail':return details(eventBy(id))
@@ -1748,7 +1858,7 @@ document.body.insertAdjacentHTML('beforeend','<button id="toTop" data-do="top" a
 window.addEventListener('scroll',()=>{$('#toTop').hidden=scrollY<innerHeight||section==='map'},{passive:true})
 $('#city').onchange=()=>{if(section==='venues')category='';if(section==='map'){atlas.target=0;mapMode='all';return manualAtlas()}filter()}
 let mapInstance, dialogMap, mapMode='all', filterMode='all'
-const pro=()=>me?.pro>Date.now()
+const pro=()=>active()&&me.pro>Date.now()
 function schematic(map,points){
  const cities=[
   {name:'Москва',center:[55.752,37.617],
@@ -1867,6 +1977,7 @@ function plans(){
  const option=(tier,amount,text)=>'<section class="tariff '+tier+'"><div>'+icon('crown')+tier+'</div><h3>'+amount+' ₽ <small>/ 30 дней</small></h3><p>'+text+'</p>'+
  (!me?btn('resumePlan','Войти','primary wide'):offline||state.room?btn('subscribe','Попробовать '+tier,'primary wide',tier):!state.payments?'<small>Магазин пока не подключён</small>':pending?pending.tier===tier?btn('subscribe','Продолжить оплату','primary wide',tier)+btn('verify','Проверить оплату','wide'):'Сначала завершите текущий заказ':btn('subscribe','Выбрать '+tier,'primary wide',tier))+'</section>'
  show('<h2>Организаторам</h2><p>30 дней доступа, без автоматических списаний. Билеты оплачиваются отдельно.</p>'+
+ (me?btn('finance','Моя подписка и доход','wide'):'')+
  (offline||state.test?'<p class="badge">Деморежим · без реальных платежей</p>':'')+
  '<div class="tariffs">'+
  option('VIP',state.price,'Публикация после модерации, тарифы, промокоды, гости, статистика и проверка QR.')+
@@ -1932,8 +2043,7 @@ async function sendmail(data){
 function moderation(){
  return '<details class="box"><summary>Жалобы и фотографии</summary>'+
  (state.stories||[]).map(s=>'<p>'+esc(s.title)+' · '+esc(s.body)+'</p>'+(s.approved?'':btn('publishStory','Опубликовать','',s.id))+btn('removeStory','Снять','',s.id)).join('')+
- (state.reports||[]).map(r=>'<p>Событие №'+r.event+' · '+esc(r.reason)+'</p>'+btn('detail','Открыть','',r.event)+btn('resolve','Закрыть жалобу','',r.id)).join('')+
-
+ btn('casesDesk','Открыть жалобы · '+state.reports.length,'wide')+
  state.users.filter(u=>u.photo&&!u.avatar_ok).map(u=>'<p>'+esc(u.name)+'</p><img width="100" src="/avatar/'+u.id+'">'+btn('photoOk','Одобрить','',u.id)+btn('photoRemove','Удалить','',u.id)).join('')+'</details>'
 }
 
@@ -2234,6 +2344,9 @@ async function pollSession(){
    return
   }
   if(fresh.alerts?.[0]?.id>(state.alerts?.[0]?.id||0))notify([fresh.alerts[0].body,fresh.alerts[0].title].filter(Boolean).join(' · '))
+  if(!modal.open&&['account','finance'].includes(section)&&fresh.me?.planRevision!==me?.planRevision){
+   state=fresh;me=fresh.me;render();return
+  }
   if(syncWallet(fresh))return
   if(section==='map'&&!busy){
    const snapshot=s=>JSON.stringify(s.events.map(e=>[e.id,e.date,e.lat,e.lng,e.place,e.status,e.used,e.helper,e.remaining,e.price,e.title,e.city,e.joined,e.host,e.liked,e.companions]))
@@ -2932,5 +3045,39 @@ async function trends(id){
   }
   metric.onchange=period.onchange=paint;paint()
  }catch{curve.innerHTML='Не удалось загрузить данные.'+btn('trends','Обновить','wide',id)}
+}
+
+
+
+function casesDesk(mode='open'){
+ if(!me?.admin)return
+ const labels={reviewed:'Рассмотрено',confirmed:'Нарушение подтверждено',dismissed:'Не подтвердилось',duplicate:'Повторная жалоба',reopened:'Снова на проверке'}
+ show(`<h2>Жалобы</h2><div id="reviewTabs" class="switchRow"><button value="open">В очереди · ${state.reports.length}</button><button value="history">История</button></div>
+ <input id="caseSearch" type="search" aria-label="Поиск по жалобам" placeholder="Номер, событие или причина">
+ <label>Источник<select id="caseSource"><option value="all">Все</option><option value="event">События</option><option value="chat">Чаты</option></select></label>
+ <div id="casesList"></div>`)
+ const search=$('#caseSearch'),source=$('#caseSource'),tabs=$('#reviewTabs')
+ function paint(){
+  const history=mode==='history'
+  for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.value===mode))
+  const list=history?state.reviewLog:state.reports
+  const used=new Set()
+  $('#casesList').innerHTML=(history?'<p class="localHint">Последние 50 решений. Закрытие жалобы не удаляет контент.</p>':'')+
+   ((list||[]).map(r=>{
+    const event=eventBy(r.event)
+    const title=r.title||event?.title||'Событие №'+r.event
+    const kind=r.source==='chat'?'chat':'event'
+    const latest=!used.has(r.id)
+    used.add(r.id)
+    if(source.value!=='all'&&source.value!==kind||!searchText([r.id,title,r.reason].join(' ')).includes(searchText(search.value)))return ''
+    return '<article class="pastShow"><small>№'+r.id+' · '+(kind==='chat'?'Чат':'Событие')+'</small><h3>'+esc(title)+'</h3><p>'+esc(r.reason)+'</p>'+
+      (event?btn('detail','Открыть событие','wide',r.event):'')+
+      (history?'<p>'+esc(labels[r.decision])+'</p><small>'+date(r.stamp,true)+' · Администратор №'+r.actor+'</small>'+
+      (r.closed&&latest?btn('reopen','Вернуть на проверку','wide',r.id):''):
+      '<label>Решение<select>'+Object.entries(labels).filter(([v])=>v!=='reopened').map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select></label>'+btn('caseDecision','Закрыть жалобу','wide primary',r.id))+'</article>'
+   }).join('')||'<p class="localHint">Нет записей по этим условиям.</p>')
+ }
+ tabs.onclick=ev=>{if(ev.target.value){mode=ev.target.value;paint()}}
+ search.oninput=source.onchange=paint;paint()
 }
 

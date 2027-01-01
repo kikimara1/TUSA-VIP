@@ -1,4 +1,4 @@
-"""TUSA VIP v46. Times in the API are UTC milliseconds."""
+"""TUSA VIP v51. Times in the API are UTC milliseconds."""
 import attendance
 import legal
 import gate
@@ -95,6 +95,13 @@ CREATE TABLE IF NOT EXISTS payers(id TEXT PRIMARY KEY,user INTEGER);
 CREATE TABLE IF NOT EXISTS community(id INTEGER PRIMARY KEY,event INTEGER,user INTEGER,body TEXT,image BLOB,approved INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS demo_prices(pass TEXT PRIMARY KEY,tier TEXT,amount INTEGER);
 CREATE TABLE IF NOT EXISTS submissions(user INTEGER, token TEXT, event INTEGER, PRIMARY KEY(user,token));
+CREATE TABLE IF NOT EXISTS report_log(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,report INTEGER REFERENCES reports(id) ON DELETE CASCADE,
+ actor INTEGER,stamp INTEGER NOT NULL,decision TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS report_trace ON report_log(report,id);
+CREATE TABLE IF NOT EXISTS subscription_state(
+ user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL, canceled INTEGER NOT NULL CHECK(canceled IN (0,1)));
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,event INTEGER,user INTEGER,reason TEXT,closed INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mailcodes(user INTEGER, purpose TEXT, token TEXT, expiry INTEGER, PRIMARY KEY(user,purpose));
 CREATE TABLE IF NOT EXISTS follows(user INTEGER,owner INTEGER,PRIMARY KEY(user,owner));
@@ -161,6 +168,18 @@ def db():
     if 'db' not in g:
         g.db = vault.connect(g.app_db, current_app.config['DB_KEY'])
     return g.db
+
+
+def subscription(user):
+    row=one('SELECT revision,canceled FROM subscription_state WHERE user=?',(user['id'],))
+    return dict(planRevision=row['revision'] if row else 0,
+                planCanceled=bool(row and row['canceled'] and user['until']>now()))
+
+
+def set_subscription(uid,canceled):
+    db().execute("""INSERT INTO subscription_state(user,revision,canceled) VALUES(?,1,?)
+        ON CONFLICT(user) DO UPDATE SET revision=revision+1,canceled=excluded.canceled""",
+        (uid,int(canceled)))
 
 
 def audit(actor, action, subject=None):
@@ -429,6 +448,7 @@ def reconcile(cfg, order, candidate=None):
             db().execute('INSERT INTO bookings(event,user,pass) VALUES(?,?,?)',(order['event'],order['user'],code))
             db().execute('UPDATE orders SET code=? WHERE id=?',(code,order['id']))
         elif changed:
+            set_subscription(order['user'],False)
             db().execute('UPDATE users SET until=max(until,?)+? WHERE id=?', (stamp, 30*DAY, order['user']))
             if order['tier']=='PRO':
                 db().execute('UPDATE users SET pro=max(pro,?)+? WHERE id=?',(stamp,30*DAY,order['user']))
@@ -509,6 +529,10 @@ def create_app(options=None):
         if any(col[1]=='thread' for col in db().execute('PRAGMA table_info(replies)')):
             db().execute('ALTER TABLE replies RENAME TO support_replies')
         db().executescript(SCHEMA+finance.SCHEMA+gate.SCHEMA+attendance.SCHEMA+legal.SCHEMA)
+        if not any(col[1]=='source' for col in db().execute('PRAGMA table_info(reports)')):
+            db().execute("ALTER TABLE reports ADD COLUMN source TEXT NOT NULL DEFAULT 'event'")
+            db().execute("UPDATE reports SET source='chat' WHERE reason GLOB 'Чат №[0-9]* · автор №[0-9]* · *'")
+            db().commit()
         if documents['approved']:
             db().execute('INSERT OR IGNORE INTO legal_versions VALUES(?,?,?)',
                          (revision,now(),json.dumps(documents,ensure_ascii=False)))
@@ -778,7 +802,7 @@ def create_app(options=None):
                 if op=='flag':
                     reason=field(data,'reason',180)
                     text=f"Чат №{mid} · автор №{msg['user']} · {reason} · {msg['body'][:250]}"
-                    db().execute('INSERT INTO reports(event,user,reason) VALUES(?,?,?)',(eid,uid,text))
+                    db().execute("INSERT INTO reports(event,user,reason,source) VALUES(?,?,?,'chat')",(eid,uid,text))
                 else:
                     if not mod or msg['user']==event['owner'] or one('SELECT admin FROM users WHERE id=?',(msg['user'],))[0]:
                         abort(403)
@@ -923,14 +947,17 @@ def create_app(options=None):
             for event in ([] if muted else due):
                 hours=2 if event['date']-stamp<=DAY//12 else 24
                 notices.append((event['id'],event['date'],f'До начала осталось не больше {hours} ч'))
-            if stamp<me['until']<=stamp+3*DAY:
+            plan=subscription(me)
+            if not plan['planCanceled'] and stamp<me['until']<=stamp+3*DAY:
                 notices.append((0,me['until'],'Подписка закончится в ближайшие 3 дня'))
             for target,start,body in notices:
                 if db().execute('INSERT OR IGNORE INTO reminders VALUES(?,?,?,?)',(uid,target,start,body)).rowcount:
                     db().execute('INSERT INTO alerts(user,event,body) VALUES(?,?,?)',(uid,target,body))
             if notices: db().commit()
         result = dict(room=bool(room),streetMaps=cfg['STREET_MAPS'],legalRevision=revision,operator=cfg['OPERATOR'],promotion=cfg['PROMOTION'],live=cfg['LIVE'],mutedReminders=muted,telegram=telegram,mail=mail,price=cfg['PRICE'],proPrice=cfg['PRO_PRICE'],feeBps=cfg['FEE_BPS'], payments=new_sales, test=cfg['TEST_SHOP'], me=None,
-                      events=rows("""SELECT e.*,EXISTS(SELECT 1 FROM posters WHERE event=e.id) AS poster,u.name AS host,(SELECT handle FROM handles WHERE user=u.id) AS handle,u.hidden,u.trusted,u.pro,
+                      events=rows("""SELECT e.*,EXISTS(SELECT 1 FROM posters WHERE event=e.id) AS poster,u.name AS host,(SELECT handle FROM handles WHERE user=u.id) AS handle,u.hidden,u.trusted,
+                      CASE WHEN EXISTS(SELECT 1 FROM subscription_state s WHERE s.user=u.id AND s.canceled)
+                           THEN 0 ELSE u.pro END AS pro,
                       (u.avatar IS NOT NULL AND u.avatar_ok=1) AS photo,
                       (SELECT round(avg(r.stars),1) FROM ratings r JOIN events ev ON ev.id=r.event WHERE ev.owner=e.owner) AS rating,
                       (SELECT count(*) FROM bookings WHERE event=e.id AND company>0) AS companions,
@@ -1050,6 +1077,7 @@ def create_app(options=None):
             result['alerts']=rows("SELECT a.*,coalesce(e.title,CASE WHEN a.body LIKE 'Подписка%' THEN 'Подписка' WHEN a.body LIKE 'Безопасность%' THEN 'Вход в профиль' ELSE 'Финансы' END) AS title FROM alerts a LEFT JOIN events e ON a.event=e.id WHERE a.user=? ORDER BY a.id DESC LIMIT 50",(uid,))
             result['following']=[r['owner'] for r in rows('SELECT owner FROM follows WHERE user=?',(uid,))]
             result['me'] = {k: me[k] for k in ('id','name','bio','city','email','admin','until','cover','color','hidden','music','interests','pro','trusted','verified','avatar_ok')}
+            result['me'].update(plan)
             result['me']['photo'] = bool(me['avatar'])
             visible=0 if me['hidden'] else publication(uid)
             result['publicFields']=[name for name,bit in legal.PROFILE_FIELDS.items() if bit&visible]
@@ -1072,7 +1100,11 @@ def create_app(options=None):
                 audit=rows("SELECT stamp,actor,action,subject FROM audit WHERE action NOT IN ('login','login2','failed') ORDER BY id DESC LIMIT 40"))
             result['community']=rows('SELECT c.id,c.event,c.body,c.image IS NOT NULL AS photo,c.approved,e.title FROM community c JOIN events e ON e.id=c.event ORDER BY c.approved,c.id DESC')
             result['totals']=dict(one("SELECT coalesce(sum(CASE WHEN event IS NULL THEN amount ELSE 0 END),0) subscriptions,coalesce(sum(CASE WHEN event IS NOT NULL THEN amount ELSE 0 END),0) tickets,count(*) sales FROM orders WHERE status='paid'"))
-            result['reports']=rows("SELECT * FROM reports WHERE closed=0")
+            result['reports']=rows("""SELECT r.*,e.title FROM reports r LEFT JOIN events e ON r.event=e.id
+                WHERE closed=0 ORDER BY r.id DESC""")
+            result['reviewLog']=rows("""SELECT l.report AS id,l.actor,l.stamp,l.decision,r.closed,r.event,r.source,r.reason,e.title
+                FROM report_log l JOIN reports r ON r.id=l.report LEFT JOIN events e ON r.event=e.id
+                ORDER BY l.id DESC LIMIT 50""")
             result['refunds']=rows('''SELECT o.id,o.event,o.remote,coalesce((SELECT rub FROM partial_returns WHERE sale=o.id),o.amount) AS amount,o.amount AS original,e.title,e.status AS eventStatus,
                 coalesce(p.user,o.user) AS payer,j.token IS NOT NULL AS started,j.remote AS job
                 FROM orders o JOIN events e ON e.id=o.event LEFT JOIN payers p ON p.id=o.id
@@ -1162,7 +1194,8 @@ def create_app(options=None):
         db().execute('BEGIN')
         if request.path.endswith('.csv'):
             return finance.csv_report(db(),g.user['id'],now())
-        return finance.statement(db(),g.user['id'],now())
+        report=finance.statement(db(),g.user['id'],now())
+        return dict(report,owner=g.user['id'])
 
     @app.get('/api/guests/<int:eid>')
     def guests(eid):
@@ -1312,6 +1345,7 @@ def create_app(options=None):
                 tier=field(d,'tier',3)
                 if tier not in ('VIP','PRO'):abort(400)
                 expiry=now()+30*DAY
+                set_subscription(me['id'],False)
                 db().execute('UPDATE users SET until=?,pro=max(pro,?) WHERE id=?',(expiry,expiry if tier=='PRO' else 0,me['id']))
                 db().commit()
                 return dict(message='Тестовая подписка включена без списания')
@@ -1449,6 +1483,21 @@ def create_app(options=None):
         eid = number(d,'event',1,2**53) if 'event' in d else None
         if action in ('ignore','setupFactor','enableFactor','disableFactor','revokeDevice','erase'):
             return account_change(action,uid,d,me)
+        if action in ('cancelPlan','restorePlan'):
+            # No recurring mandate. Keep paid dates intact so undo never extends a term.
+            db().execute('BEGIN IMMEDIATE')
+            current=one('SELECT id,until FROM users WHERE id=?',(uid,))
+            plan=subscription(current)
+            cancel=action=='cancelPlan'
+            if (number(d,'account',1,2**53)!=uid or
+                    number(d,'revision',0,2**53)!=plan['planRevision'] or
+                    number(d,'until',0,2**53)!=current['until'] or
+                    current['until']<=now() or plan['planCanceled']==cancel):
+                abort(409,'Подписка изменилась или истекла. Обновите кабинет.')
+            set_subscription(uid,cancel)
+            audit(uid,action,uid)
+            db().commit()
+            return {}
         if action=='endSessions':
             rotate(uid)
             db().commit()
@@ -1653,12 +1702,25 @@ def create_app(options=None):
             audit(uid,action)
             db().commit()
             return finance.refund(db(),field(d,'order',40),action,cfg,gateway,now())
-        if action in ('photoOk','photoRemove','resolve'):
+        if action in ('resolve','reopen'):
+            if not me['admin']: abort(403)
+            rid=number(d,'id',1,2**53)
+            decision=d.get('decision','reviewed') if action=='resolve' else 'reopened'
+            if action=='resolve' and decision not in ('reviewed','confirmed','dismissed','duplicate'):
+                abort(400,'Выберите решение')
+            closed=int(action=='resolve')
+            if not db().execute('UPDATE reports SET closed=? WHERE id=? AND closed<>?',(closed,rid,closed)).rowcount:
+                abort(409,'Статус уже изменился. Обновите очередь.')
+            db().execute('INSERT INTO report_log(report,actor,stamp,decision) VALUES(?,?,?,?)',
+                         (rid,uid,now(),decision))
+            audit(uid,action,rid)
+            db().commit()
+            return {}
+        if action in ('photoOk','photoRemove'):
             if not me['admin']: abort(403)
             query={
                    'photoOk':'UPDATE users SET avatar_ok=1 WHERE id=?',
-                   'photoRemove':'UPDATE users SET avatar=NULL,avatar_ok=0 WHERE id=?',
-                   'resolve':'UPDATE reports SET closed=1 WHERE id=?'}[action]
+                   'photoRemove':'UPDATE users SET avatar=NULL,avatar_ok=0 WHERE id=?'}[action]
             db().execute(query,(number(d,'id',1,2**53),))
         elif action == 'profile':
             if 'frame' in d:
@@ -1715,7 +1777,9 @@ def create_app(options=None):
             session['version'] += 1
             db().execute('UPDATE devices SET revision=? WHERE token=?',(session['version'],session['device']))
         elif action in ('create', 'resubmit'):
-            if me['until'] <= now():
+            db().execute('BEGIN IMMEDIATE')
+            access=one('SELECT id,until,pro FROM users WHERE id=?',(uid,))
+            if access['until']<=now() or subscription(access)['planCanceled']:
                 abort(403, 'Создание доступно с активной подпиской')
             genre = field(d,'genre',32)
             if genre not in GENRES:
@@ -1743,12 +1807,11 @@ def create_app(options=None):
             if early>values[-1] or (vip and (not values[-1] or vip<values[-1])):
                 abort(400,'Проверьте стоимость тарифов')
             values+=(lat,lng,bool(d.get('private')),field(d,'promo',32,False).upper(),vip,early,
-                     bool(cfg['PROMOTION'] and d.get('promoted') and me['pro']>now()))
+                     bool(cfg['PROMOTION'] and d.get('promoted') and access['pro']>now()))
             if d.get('private') and values[3].casefold() in (values[0]+' '+values[6]).casefold():
                 abort(400,'Уберите скрытый адрес из названия и описания')
             if action == 'create':
                 nonce=field(d,'submission',64,False)
-                db().execute('BEGIN IMMEDIATE')
                 if nonce and one('SELECT 1 FROM submissions WHERE user=? AND token=?',(uid,nonce)):
                     return {}
                 event_id=db().execute("""INSERT INTO events(title,genre,city,place,date,cap,description,art,price,lat,lng,private,promo,vip,early,promoted,owner)
