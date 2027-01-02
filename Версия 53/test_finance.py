@@ -39,14 +39,15 @@ class FinanceTests(unittest.TestCase):
         self.assertIn('482,21',self.user.get('/api/finance.csv').get_data(as_text=True))
         request=dict(amount=48221)
         self.post(self.user,'payoutRequest',request,409)
-        with patch('server.now',return_value=server.now()+2*server.DAY):
+        with patch('server.now',return_value=server.now()+4*server.DAY):
+            self.post(self.admin,'reviewPayment',dict(id=1,action='release',checked=True,note='Площадка подтвердила проведение'))
             self.post(self.user,'payoutRequest',request)
             self.post(self.user,'payoutRequest',request,409)
             self.post(self.guest,'payoutClaim',dict(id=1),403)
             self.post(self.admin,'payoutReject',dict(id=1,reason='Уточните реквизиты'))
             self.assertEqual(self.summary()['balance'],48221)
             self.post(self.user,'payoutRequest',request)
-            self.post(self.admin,'payoutClaim',dict(id=2))
+            self.post(self.admin,'payoutClaim',dict(id=2,recipientChecked=True))
             self.post(self.admin,'payoutSent',dict(id=2,reference='bank-123'))
             self.post(self.admin,'payoutSent',dict(id=2,reference='bank-123'),409)
             self.assertEqual(self.summary()['sent'],48221)
@@ -95,7 +96,8 @@ class FinanceTests(unittest.TestCase):
 
     def test_refund_stops_unpaid_transfer(self):
         self.buy()
-        with patch('server.now',return_value=server.now()+2*server.DAY):
+        with patch('server.now',return_value=server.now()+4*server.DAY):
+            self.post(self.admin,'reviewPayment',dict(id=1,action='release',checked=True,note='Площадка подтвердила проведение'))
             self.post(self.user,'payoutRequest',dict(amount=48221))
             self.post(self.guest,'refund',dict(id=1))
             self.post(self.admin,'payoutClaim',dict(id=1),409)

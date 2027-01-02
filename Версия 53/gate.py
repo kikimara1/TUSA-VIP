@@ -33,8 +33,13 @@ def digest(value):
     return hashlib.sha256(value.encode('utf-8')).digest()
 
 
-def is_open(event, stamp):
-    return event['status']=='approved' and abs(event['date']-stamp)<=DAY
+def deadline(conn,event):
+    end=conn.execute('SELECT finish FROM show_clock WHERE id=?',(event['id'],)).fetchone()
+    return min(event['date']+DAY,end[0])
+
+
+def is_open(conn,event,stamp):
+    return event['status']=='approved' and event['date']-DAY<=stamp<deadline(conn,event)
 
 
 # Only project fields needed by the event owner. The list and the scanner
@@ -53,8 +58,8 @@ LEFT JOIN demo_prices d ON d.pass=b.pass
 
 def evaluate(conn, event, code, stamp, admit, *, staff=False):
     """Call under BEGIN IMMEDIATE. No name or underlying ticket in API results."""
-    if not is_open(event, stamp):
-        return dict(status='closed',error='Вход доступен за сутки до и после начала'),409
+    if not is_open(conn,event,stamp):
+        return dict(status='closed',error='Вход закрыт. Проверьте время события.'),409
     if not isinstance(code,str) or not code.strip() or len(code)>50:
         return dict(status='invalid',error='Проверьте код билета'),400
     code=code.strip().upper()
@@ -115,7 +120,7 @@ def install(app, db, now, audit):
         stamp=now()
         conn.execute('DELETE FROM gate_devices WHERE expires<=?',(stamp,))
         if op=='create':
-            if not is_open(event,stamp):
+            if not is_open(conn,event,stamp):
                 abort(409,'Ключи доступны только в период контроля входа')
             if not app.config.get('ROOM'):
                 limit_key='gate:'+str(uid)
@@ -136,7 +141,7 @@ def install(app, db, now, audit):
             if conn.execute('SELECT count(*) FROM gate_devices WHERE event=?',(eid,)).fetchone()[0]>=12:
                 abort(409,'Доступно до 12 устройств. Отключите лишние.')
             token='tusa_'+secrets.token_urlsafe(32)
-            expires=min(stamp+hours*3600000,event['date']+DAY)
+            expires=min(stamp+hours*3600000,deadline(conn,event))
             device=conn.execute('''INSERT INTO gate_devices(event,owner,revision,label,digest,expires)
                 VALUES(?,?,?,?,?,?)''',(eid,uid,g.user['version'],data['label'].strip(),digest(token),expires)).lastrowid
             audit(uid,'gate_create',eid)
@@ -154,7 +159,7 @@ def install(app, db, now, audit):
             (SELECT count(*) FROM gate_receipts r WHERE r.device=d.id) AS admitted
             FROM gate_devices d WHERE event=? ORDER BY id DESC''',(eid,))]
         conn.commit()
-        return dict(devices=devices,open=is_open(event,stamp))
+        return dict(devices=devices,open=is_open(conn,event,stamp))
 
     @app.post('/api/v1/events/<int:eid>/tickets/<mode>')
     def receive_scan(eid,mode):

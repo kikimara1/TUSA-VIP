@@ -1,5 +1,6 @@
 """Settlement amounts are integer kopecks. Existing orders.amount is in whole rubles."""
 import csv
+import settlement
 import io
 import re
 import secrets
@@ -54,13 +55,19 @@ def statement(conn, owner, stamp):
           sum(CASE WHEN status='refunded' THEN gross-coalesce((SELECT rub*100 FROM partial_returns WHERE sale=id),gross) ELSE 0 END) AS retained,
           sum(CASE WHEN status='paid' AND refund=1 THEN gross ELSE 0 END) AS reviewing,
           sum(CASE WHEN status='paid' AND refund!=1 THEN fee ELSE 0 END) AS fees,
-          sum(CASE WHEN status='paid' AND refund!=1 AND event_status='approved'
-                   AND date<=? THEN gross-fee ELSE 0 END) AS released
+          0 AS released
         FROM settlement_sales WHERE owner=? GROUP BY event ORDER BY date DESC
-        """, (stamp-DAY, owner)).fetchall()
+        """, (owner,)).fetchall()
+    status={r['event']:r for r in settlement.reviews(conn,stamp,owner)}
+    events=[dict(row) for row in events]
+    for event in events:
+        gate=status[event['event']]
+        event.update({k:gate[k] for k in ('stage','earliest','finish','positive','issues','decision')})
+        if gate['stage']=='released':event['released']=gate['amount']
     history = [dict(row) for row in conn.execute(
         'SELECT id,amount,status,created,updated,reason,reference FROM transfers WHERE owner=? ORDER BY id DESC',
         (owner,))]
+    settlement.flag_holds(conn,history,events)
     totals = {key: sum(row[key] for row in events)
               for key in ('sold','gross','returned','retained','reviewing','fees','released')}
     totals['net'] = totals['gross']-totals['returned']-totals['reviewing']-totals['fees']
@@ -71,16 +78,17 @@ def statement(conn, owner, stamp):
     return dict(totals, events=[dict(row) for row in events], history=history)
 
 
-def payout(conn, user, action, data, stamp):
-    conn.execute('BEGIN IMMEDIATE')
+def payout(conn, user, action, data, stamp, live=False):
+    if not conn.in_transaction:conn.execute('BEGIN IMMEDIATE')
     uid = user['id']
     if action=='payoutRequest':
         summary = statement(conn, uid, stamp)
         amount = summary['balance']
         if summary['reserved'] or amount<=0 or type(data.get('amount')) is not int or data['amount']!=amount:
             abort(409,'Баланс изменился или заявка уже подана. Обновите страницу.')
-        conn.execute('INSERT INTO transfers(owner,amount,created,updated) VALUES(?,?,?,?)',
-                     (uid,amount,stamp,stamp))
+        transfer=conn.execute('INSERT INTO transfers(owner,amount,created,updated) VALUES(?,?,?,?)',
+                     (uid,amount,stamp,stamp)).lastrowid
+        settlement.snapshot(conn,transfer,summary)
     else:
         if not user['admin']:
             abort(403)
@@ -101,11 +109,14 @@ def payout(conn, user, action, data, stamp):
                 abort(400,'Укажите причину отказа')
             status='rejected'
         else:
-            if statement(conn,item['owner'],stamp)['balance']<0:
+            current=statement(conn,item['owner'],stamp)
+            if current['balance']<0:
                 abort(409,'Сумма изменилась после возврата. Проверьте расчёты до перевода.')
             if action=='payoutClaim' and item['status']=='requested':
+                settlement.validate_transfer(conn,item,current,user,data,stamp,True,live)
                 status='processing'
             elif action=='payoutSent' and item['status']=='processing':
+                settlement.validate_transfer(conn,item,current,user,data,stamp,False,live)
                 reference=data.get('reference')
                 if not isinstance(reference,str) or not re.fullmatch(r'[\w./-]{3,80}',reference):
                     abort(400,'Введите номер выполненной банковской операции')

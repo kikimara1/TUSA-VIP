@@ -48,11 +48,12 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const btn=(action,text,classes='',id='')=>`<button class="${classes}" data-do="${action}" data-id="${id}">${text}</button>`
 const photo=i=>`<span class="photo${i===0?' pulse':''}" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`
 const date=(t,full=false)=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:full?'long':'short',year:full?'numeric':undefined,hour:'2-digit',minute:'2-digit'})
-const active=()=>me?.until>Date.now()
+const active=()=>me?.until>Date.now()&&!me.planCanceled
 const avatar=u=>u.photo?`<img class="avatar" alt="Аватар" style="--ring:${u.color}" src="${offline?u.photo:'/avatar/'+u.id}">`:`<span class="avatar" style="--ring:${u.color}">${esc(Array.from(u.name)[0])}</span>`
 const price=()=>state.price+' ₽'
 const published=e=>e.status==='approved'&&e.date>Date.now()
-const canScan=e=>e.status==='approved'&&Math.abs(e.date-Date.now())<=86400000
+const gateEnd=e=>Math.min(e.date+86400000,e.endsAt||Infinity)
+const canScan=e=>e.status==='approved'&&Date.now()<gateEnd(e)&&Date.now()>=e.date-86400000
 const hosted=e=>!!me&&!!e&&e.owner===me.id
 const eventBy=id=>state.events.find(e=>e.id===id)
 let byDay=false
@@ -369,7 +370,7 @@ pop.addEventListener('click',ev=>{if(ev.target.closest('button'))hideProfile()})
 function profileMenu(){
  hideProfile()
  pop.innerHTML=me?'<div class="menuName">'+avatar(me)+'<div><b>'+esc(me.name)+'</b><small>'+mailLabel()+'</small></div></div>'+
- btn('account',icon('user')+'Мой профиль')+btn('plans',icon('ticket')+'Мои билеты')+
+ btn('account',icon('user')+'Мой профиль')+btn('finance',icon('crown')+'Подписка и доход')+btn('plans',icon('ticket')+'Мои билеты')+
  (staffEvents().length?btn('doorList',icon('scan')+'Контроль входа','mailLink'):'')+
  btn('likes',icon('heart')+'Избранное')+btn('circle',icon('user')+'Друзья')+((offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
  btn('logout','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg>Выйти из профиля'):''
@@ -385,7 +386,7 @@ const inSchedule=e=>e.ticket||e.helper||e.incoming?.length||e.queued||e.waiting|
 function planGroup(e){
  if(e.status==='canceled'||e.status==='rejected'||e.used)return 'past'
  if(e.refund===1||e.waiting)return 'pending'
- if(e.date+86400000<=Date.now())return 'past'
+ if(gateEnd(e)<=Date.now())return 'past'
  if(hosted(e)||e.helper)return 'host'
  if(e.ticket&&!passStatus(e))return 'pass'
  return e.date<=Date.now()||e.application==='rejected'?'past':'pending'
@@ -449,7 +450,7 @@ function wallet(events){
   .filter(([k])=>['all','pass','past',passTab].includes(k)||groups[k].length)
  const labels={pass:'Для входа',pending:'Заявки и ожидание',host:'Мои события',past:'Архив'}
  const filtered=category||period||cost||chosen||$('#query').value.trim()||$('#city').value||passTab!=='all'
- let html='<div class="tripTabs" role="group" aria-label="Статус события">'+tabs.map(([k,t])=>`<button data-do="passTab" data-id="${k}" aria-pressed="${passTab===k}">${t}<span>${k==='all'?events.length:groups[k].length}</span></button>`).join('')+'</div>'
+ let html=surveyList(events)+'<div class="tripTabs" role="group" aria-label="Статус события">'+tabs.map(([k,t])=>`<button data-do="passTab" data-id="${k}" aria-pressed="${passTab===k}">${t}<span>${k==='all'?events.length:groups[k].length}</span></button>`).join('')+'</div>'
  const keys=Object.keys(groups).filter(k=>groups[k].length&&(passTab==='all'||passTab===k))
  if(!keys.length)return html+'<div class="tripBlank">'+icon('ticket')+'<h3>'+(filtered?'Ничего не найдено':'Здесь появятся ваши билеты')+'</h3>'+(filtered?btn('allPlans','Показать все планы','primary'):btn('home','Выбрать событие','primary'))+'</div>'
  for(const k of keys){
@@ -580,7 +581,7 @@ function render(){
 function passStatus(e){
  if(e.used)return 'Вход отмечен'
  if(e.refund===1)return 'Возврат на проверке'
- if(!e.ticket||e.status!=='approved'||e.date+86400000<=Date.now())return 'Билет недействителен'
+ if(!e.ticket||e.status!=='approved'||gateEnd(e)<=Date.now())return 'Билет недействителен'
  return ''
 }
 function passFare(e){
@@ -754,7 +755,7 @@ function policies(keys=null){
  (offline?'':legalLink('','Все документы').replace('/legal/','/legal'))+'</div>'
 }
 function sellerBox(s){
- return s?'<details class="rules seller"><summary>Продавец · '+esc(s.company)+'</summary><p>ИНН '+esc(s.inn)+' · ОГРН / ОГРНИП '+esc(s.registry)+'</p><p>'+esc(s.address)+'<br>'+esc(s.hours)+'<br>'+esc(s.contact)+'</p></details>':''
+ return s?'<details class="rules seller"><summary>Продавец · '+esc(s.company)+'</summary><p>ИНН '+esc(s.inn)+(s.registry==='НПД'?' · Самозанятый':' · ОГРН / ОГРНИП '+esc(s.registry))+'</p><p>'+esc(s.address)+'<br>'+esc(s.hours)+'<br>'+esc(s.contact)+'</p></details>':''
 }
 function preferenceKey(){return 'tusa-personal-'+(offline?'local':'server')+'-'+(me?.id||'guest')}
 function personalized(){
@@ -813,7 +814,7 @@ function auth(signup=false){
  ${signup?'<details class="rules"><summary>Условия и обработка данных</summary>'+policies()+'</details><label><input type="checkbox" name="terms" required> Принимаю условия использования</label><label><input type="checkbox" name="privacy" required> Ознакомился с политикой обработки данных</label><label><input type="checkbox" name="adult" required> Мне исполнилось 18 лет</label>':''}
  ${submit(signup?'Зарегистрироваться':'Войти')}</form>`+btn(signup?'login':'register',signup?'Уже есть аккаунт':'Создать аккаунт','wide')+(!signup&&!offline&&state.mail?btn('forgot','Забыли пароль?','wide'):'')+(state.telegram?btn('telegram','Войти через Telegram','wide'):''))
 }
-function plan(){plans()}
+function plan(){return me?.until?go('finance'):plans()}
 function calendarFile(e,minutes){
  if(!e||!published(e))return error(Error('Событие уже недоступно'))
  if(minutes&&e.date-minutes*60000<=Date.now())return error(Error('Время напоминания уже прошло. Выберите другой вариант.'))
@@ -881,13 +882,87 @@ function transferRow(t,admin=false){
  if(admin&&t.owner!==me.id){
   if(t.status==='requested')actions=btn('payoutClaim','Взять в работу','primary',t.id)
   if(t.status==='processing'&&t.operator===me.id)actions=btn('payoutSent','Записать выполненный перевод','primary',t.id)
-  if(actions)actions+=btn('payoutReject','Отклонить','danger',t.id)
+  if(t.suspended)actions=''
+  if(actions||t.suspended&&(!t.operator||t.operator===me.id))actions+=btn('payoutReject','Отклонить','danger',t.id)
  }
- return '<div class="ledgerLine"><div><b>№'+t.id+' · '+esc(transferLabels[t.status])+'</b>'+
+ return '<div class="ledgerLine" data-transfer="'+t.id+'"><div><b>№'+t.id+' · '+esc(transferLabels[t.status])+'</b>'+
+  (t.suspended?'<p class="paymentWarning">Выплата приостановлена. '+(admin?'Не переводите деньги. Сверьте события и заявку.':'Требуется повторная проверка.')+'</p>':'')+
   (admin?'<small>'+esc(t.name)+' · Профиль №'+t.owner+'</small>':'')+
   '<small>'+date(t.updated,true)+'</small>'+
   (t.reason?'<p>'+esc(t.reason)+'</p>':'')+(t.reference?'<small>Операция '+esc(t.reference)+'</small>':'')+
   '</div><b>'+rub(t.amount)+'</b>'+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>'
+}
+
+const releaseStages={
+ running:'До окончания встречи',survey:'Собираем отзывы',review:'Ожидает проверки',
+ frozen:'Приостановлено администратором',dispute:'Проверяем жалобы или возвраты',
+ blocked:'Выплата заблокирована',empty:'Нет суммы к выплате',released:'Допущено к выплате'
+}
+function surveyList(events){
+ return events.filter(e=>e.surveyDue).map(e=>
+  '<section class="surveyInvite"><div>'+icon('talk')+'<b>Как прошла встреча?</b><span>'+esc(e.title)+'</span></div>'+
+  btn('survey','Ответить','primary',e.id)+'</section>').join('')
+}
+function survey(e,preview=false){
+ if(!preview&&!e?.surveyDue)return notify('Опрос завершён или ответ уже принят')
+ show('<section class="guestSurvey"><small>'+icon('talk')+(preview?'Пример опроса · без отправки':'После события')+'</small>'+
+  '<h2>Как всё прошло?</h2><p>'+esc(e.title)+'</p>'+
+  '<form data-form="afterParty" data-id="'+e.id+'" data-preview="'+Number(preview)+'">'+
+  (e.used?'<label><input type="radio" name="answer" value="ok" required> Всё прошло хорошо</label>':
+   '<p>Вход по QR не отмечен. Если вас не пустили, сообщите об этом.</p>')+
+  '<label><input type="radio" name="answer" value="issue" required> Возникла проблема</label>'+
+  '<label><input type="radio" name="answer" value="missed" required> Не удалось пойти</label>'+
+  '<div id="issueText" hidden><label>Что случилось?<textarea name="reason" maxlength="270" placeholder="Например, площадка была закрыта"></textarea></label>'+
+  '<p>Сообщение увидит администрация. Для возврата денег нужна отдельная заявка.</p></div>'+
+  '<small>Ответ можно отправить один раз. Он поможет проверить проведение встречи перед выплатой организатору.</small>'+
+  submit(preview?'Посмотреть результат':'Отправить ответ')+'</form></section>')
+ const f=$('.guestSurvey form')
+ f.onchange=()=>{
+  const issue=f.elements.answer.value==='issue'
+  $('#issueText').hidden=!issue
+  f.elements.reason.required=issue
+ }
+}
+function surveyReceipt(answer,preview){
+ show('<h2>'+(preview?'Пример ответа':'Спасибо за ответ')+'</h2><p>'+
+  (answer==='issue'?'Жалоба направляется на проверку. Незавершённая выплата по событию приостанавливается.':
+   answer==='ok'?'Подтверждение учитывается при проверке события.':'Этот ответ не подтверждает проведение встречи.')+
+  '</p>'+(preview?'<p>Это демонстрация. Данные не отправлены.</p>':'')+btn('close','Закрыть','primary wide'))
+}
+function reviewStatus(r){
+ return '<div class="releaseState" data-stage="'+r.stage+'"><b>'+releaseStages[r.stage]+'</b>'+
+  '<small>Окончание · '+date(r.finish,true)+'</small>'+
+  (['running','survey'].includes(r.stage)?'<small>Проверка с '+date(r.finish+86400000,true)+' при подтверждении гостя. Без ответа — с '+date(r.finish+259200000,true)+'</small>':'')+
+  '<small>Подтвердили · '+r.positive+' &nbsp; Сообщили о проблеме · '+r.issues+'</small></div>'
+}
+function releaseDesk(){
+ const rows=state.settlements||[]
+ if(!rows.length)return ''
+ return '<details class="releaseDesk"><summary>Проверка событий перед выплатой · '+rows.filter(r=>r.canRelease).length+' к проверке</summary>'+
+ rows.map(r=>'<article><small>№'+r.event+' · '+esc(r.name)+' · Профиль №'+r.owner+'</small><h3>'+esc(r.title)+' · '+rub(r.amount)+'</h3>'+
+ reviewStatus(r)+'<p>Входов по QR · '+r.admitted+' &nbsp; Открытых жалоб · '+r.disputes+' &nbsp; Возвратов на проверке · '+r.refunds+'</p>'+
+ (r.note?'<p>Последнее решение · '+esc(r.note)+'</p>':'')+
+ '<div class="actions">'+btn('detail','К событию','',r.event)+(r.disputes?btn('casesDesk','Жалобы'):'')+
+ (r.owner===me.id?'':(r.canRelease?btn('releaseFunds','Разрешить выплату','primary',r.event):'')+
+ (!['frozen','empty','blocked'].includes(r.stage)?btn('freezeFunds','Приостановить','danger',r.event):''))+'</div></article>').join('')+'</details>'
+}
+function paymentDecision(id,release){
+ const r=state.settlements.find(s=>s.event===id)
+ show('<h2>'+(release?'Разрешить выплату?':'Приостановить выплату?')+'</h2><p>'+esc(r.title)+' · '+rub(r.amount)+'</p>'+
+  reviewStatus(r)+'<form data-form="reviewPayment" data-id="'+id+'"><input type="hidden" name="action" value="'+(release?'release':'freeze')+'">'+
+  (release?'<label><input name="checked" type="checkbox" required> Проверены факт проведения, организатор, обращения и возвраты</label>':'')+
+  '<label>Основание решения<textarea required name="note" minlength="10" maxlength="240" placeholder="'+
+  (release&&!r.positive?'Чем подтверждено проведение без отзывов гостей?':'Укажите основание без персональных данных')+'"></textarea></label>'+
+  submit(release?'Разрешить запрос выплаты':'Приостановить')+'</form>')
+ $('#content form').decision=r.decision
+}
+function claimTransfer(id){
+ const t=state.transfers.find(t=>t.id===id)
+ const c=state.checks.find(c=>c.user===t.owner&&c.status==='approved')
+ show('<h2>Проверка получателя</h2><p>Заявка №'+id+' · '+rub(t.amount)+'</p><p>'+esc(t.name)+' · Профиль №'+t.owner+'</p>'+
+  (c?'<p>'+esc(c.company)+' · ИНН '+esc(c.inn)+'</p>':'<p>Нет подтверждённых реквизитов продавца.</p>')+
+  '<form data-form="payoutClaim" data-id="'+id+'"><label><input type="checkbox" name="recipientChecked" required> Получатель в банке совпадает с проверенным организатором. Сумма и реквизиты сверены.</label>'+
+  '<p>Перевод выполняется отдельно в банке. Перед отправкой обновите расчёты и проверьте доступность выплаты.</p>'+submit('Взять в работу')+'</form>')
 }
 
 function financeAdmin(){
@@ -902,7 +977,7 @@ function financeAdmin(){
    (!r.started&&r.eventStatus!=='canceled'?btn('refundDeny','Отклонить','danger',r.id):'')+'</div></div>'
  }).join('')
  return '<section class="box"><div class="bar"><h3>Расчёты</h3><span>Комиссия сервиса · '+rub(state.fees)+'</span></div>'+
-  '<details><summary>Возвраты · '+state.refunds.length+'</summary>'+refunds+'</details>'+
+  releaseDesk()+'<details><summary>Возвраты · '+state.refunds.length+'</summary>'+refunds+'</details>'+
   '<details><summary>Выплаты · в работе '+pending+'</summary><p>Перевод выполняется через банк. Сверьте профиль получателя и сумму, затем внесите номер операции.</p>'+
   state.transfers.map(t=>transferRow(t,true)).join('')+'</details></section>'
 }
@@ -914,7 +989,7 @@ function moneyLine(title,amount){
 function eventReport(e){
  const net=e.gross-e.returned-e.reviewing-e.fees
  return '<details class="eventSales"><summary>'+esc(e.title)+' · '+rub(net)+'</summary>'+
-  '<small>'+date(e.date,true)+' · Продано билетов: '+e.sold+'</small>'+
+  (e.stage?reviewStatus(e):'')+'<small>'+date(e.date,true)+' · Продано билетов: '+e.sold+'</small>'+
   moneyLine('Продажи',e.gross)+moneyLine('Возвращено',e.returned)+moneyLine('Возврат на проверке',e.reviewing)+
   moneyLine('Комиссия',e.fees)+(e.retained?moneyLine('До ручной сверки',e.retained):'')+moneyLine('Начислено',net)+'</details>'
 }
@@ -937,20 +1012,73 @@ function calculate(){
  $('#projection').innerHTML=moneyLine('Выручка',gross)+moneyLine('Комиссия · '+feeLabel(),fees)+moneyLine('Организатору',gross-fees)
 }
 
-function reportExample(){
- const shows=[
-  {title:'Джаз на крыше',sold:20,gross:1600000,returned:80000,reviewing:0,fees:76000,date:Date.now()-3*86400000},
-  {title:'Ночь настолок',sold:12,gross:480000,returned:0,reviewing:40000,fees:22000,date:Date.now()+86400000}
- ]
- return '<details class="moneyBox demoSales"><summary>Пример отчёта по двум встречам</summary>'+
-  '<small>Учебные данные с комиссией 5%. Ставка калькулятора задаётся отдельно.</small>'+
-  moneyLine('Продажи билетов',2080000)+moneyLine('Возвращено',80000)+moneyLine('Возврат на проверке',40000)+
-  moneyLine('Комиссия',98000)+moneyLine('Начислено',1862000)+shows.map(eventReport).join('')+'</details>'
+const paidTerm=()=>me?.until>Date.now()
+const canceledTerm=()=>paidTerm()&&me.planCanceled
+const tierName=()=>me?.pro>Date.now()?'PRO':'VIP'
+function planStatus(){
+ if(canceledTerm())return 'Отменена'
+ if(active())return 'Активна'
+ return me.until?'Срок истёк':'Нет подписки'
+}
+function subscriptionCard(){
+ const paid=paidTerm(),paused=canceledTerm()
+ const details=paid?
+   (paused?'Восстановление бесплатно до ':'Действует до ')+date(me.until,true):
+   (me.until?'Закончилась '+date(me.until,true):'От '+price()+' за 30 дней')
+ const actions=paused?btn('restorePlan','Восстановить бесплатно','primary'):
+  btn('tariffs',paid?'Продлить':'Выбрать тариф','primary')+(paid?btn('cancelPlan','Отменить подписку','endPlan'):'')
+ const waiting=state.orders?.some(o=>!o.event&&o.status==='pending')
+ return '<section class="planPass moneyBox">'+
+   '<div class="passLine">'+icon('crown')+'Моя подписка<span class="passState '+(active()?'on':'')+'">'+planStatus()+'</span></div>'+
+   '<h3>'+(paid?tierName():'Организатор')+'</h3>'+
+   '<b>'+details+'</b>'+
+   (paid&&me.pro>Date.now()&&me.pro<me.until?'<small>PRO до '+date(me.pro,true)+', далее VIP</small>':'')+
+   '<p>'+(paused?'Создание событий отключено. Управление билетами и выплаты доступны.':
+    paid?'Продление '+tierName()+' на 30 дней — '+(pro()?state.proPrice:state.price)+' ₽. Автосписаний нет.':'Создавайте свои события и продавайте билеты. Продление вручную.')+'</p>'+
+   '<div class="planButtons">'+actions+'</div>'+
+   (waiting?btn('tariffs','Проверить незавершённую оплату','wide'):'')+'</section>'
+}
+function confirmPlan(cancel){
+ if(!paidTerm()||cancel===!!me.planCanceled)return go('finance')
+ const command=cancel?'cancelPlan':'restorePlan'
+ const deadline=date(me.until,true)
+ const copy=cancel?
+  '<p>Создание и повторная отправка событий на модерацию'+(pro()?' и продвижение PRO':'')+' отключатся сразу. Опубликованные события, билеты, проверка QR и выплаты сохранятся.</p>'+
+  '<p>Восстановить доступ бесплатно можно до '+deadline+'. Отмена не оформляет возврат денег. Автосписаний нет.</p>'+
+  (state.orders?.some(o=>!o.event&&o.status==='pending')?'<p>У вас есть незавершённый платёж. Если он пройдёт, подписка снова станет активной.</p>':''):
+  '<p>Доступ снова будет действовать до '+deadline+'. Срок останется прежним. Доплачивать не нужно.</p>'
+ show('<section id="planConfirm"><h2>'+(cancel?'Отменить подписку?':'Восстановить подписку?')+'</h2>'+copy+
+   btn('close',cancel?'Оставить подписку':'Назад',cancel?'wide primary':'wide')+
+   btn('applyPlan',cancel?'Да, отменить подписку':'Восстановить бесплатно',cancel?'wide danger':'wide primary')+'</section>')
+ const expected={account:me.id,until:me.until,revision:me.planRevision||0}
+ $('#planConfirm [data-do=applyPlan]').onclick=()=>save(command,expected)
+}
+function rehearsalReport(){
+ // Only synthetic guests added by the signed-in organizer in the standalone file.
+ const events=state.events.filter(e=>hosted(e)&&e.demoGuests?.length&&e.status==='approved').map(e=>{
+  const prices=e.demoGuests.map(g=>g.tier==='VIP'?e.vip:e.price)
+  return {title:e.title,date:e.date,sold:prices.length,gross:prices.reduce((s,p)=>s+p*100,0),
+   fees:prices.reduce((s,p)=>s+ticketFee(p),0),returned:0,reviewing:0,retained:0}
+ })
+ const sum=k=>events.reduce((s,e)=>s+e[k],0)
+ return {events,sold:sum('sold'),gross:sum('gross'),fees:sum('fees'),net:sum('gross')-sum('fees'),returned:0,reviewing:0}
+}
+function earningsCard(r){
+ const share=x=>100*x/Math.max(1,r.gross)
+ const mode=offline?'Учебные билеты':state.room?'Тестовая комната':state.test?'Тестовый магазин':'За всё время'
+ return '<section class="moneyBox earnings"><div class="passLine">'+icon('ticket')+'Доход с билетов<small>'+mode+'</small></div>'+
+  '<strong id="earned">'+rub(r.net)+'</strong><small>После комиссии и возвратов · до налогов</small>'+
+  '<div class="splitRevenue" aria-hidden="true"><i style="width:'+share(r.net)+'%"></i><i style="width:'+share(r.fees)+'%"></i><i style="width:'+share(r.returned+r.reviewing)+'%"></i></div>'+
+  moneyLine('Продажи · '+r.sold+' бил.',r.gross)+moneyLine('Комиссия сервиса',-r.fees||0)+
+  moneyLine('Возвращено',-r.returned||0)+(r.reviewing?moneyLine('Возвраты на проверке',-r.reviewing):'')+
+  '<p>'+(offline?'Демобилеты · комиссия '+feeLabel()+'. Выплаты недоступны.':
+    'Комиссия для новых продаж — '+feeLabel()+'. Для проданных билетов действует ставка на момент заказа.')+'</p></section>'
 }
 
 async function financePage(){
  const user=me.id
- page.innerHTML='<div class="box" id="loadingMoney">Получаем данные о продажах…</div>'
+ page.innerHTML='<div class="bar title financeTitle"><h2>Подписка и доход</h2><div>'+btn('refreshMoney','Обновить','clear')+btn('account','В профиль')+'</div></div>'+
+  '<div class="subscriptionGrid">'+subscriptionCard()+'<div id="earnings"><div class="moneyBox" role="status" id="loadingMoney">Получаем данные о продажах…</div></div></div><div id="settlements"></div>'
  const marker=$('#loadingMoney')
  try{
   let report
@@ -958,28 +1086,30 @@ async function financePage(){
    const response=await fetch('/api/finance',{cache:'no-store'})
    if(!response.ok)throw Error()
    report=await response.json()
+   if(report.owner!==user)throw Error()
   }
   if(!marker.isConnected||me?.id!==user)return
-  const sales=report?.events||[]
+  const income=report||rehearsalReport()
+  const sales=income.events
   const canRequest=report&&report.balance>0&&!report.reserved
-  const heading='<div class="bar title"><h2>Финансы</h2>'+btn('account','В профиль','clear')+'</div>'
-  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h2>Доход от событий</h2><p>Рассчитайте выручку для своей встречи. На сервере здесь появятся реальные продажи, возвраты и заявки на выплату.</p>'+btn('create','Создать событие','primary')+'</section>':
+  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h3>Как проверить расчёт</h3><p>Добавьте тестовую вечеринку в профиле. Доход считается по тарифам вымышленных гостей. Реальных списаний и выплат здесь нет.</p>'+
+   (active()&&state.events.some(hosted)?btn('account','Мои события','wide'):active()?btn('sampleEvent','Добавить тестовую вечеринку','wide primary'):canceledTerm()?btn('restorePlan','Восстановить доступ','wide'):btn('tariffs','Попробовать подписку','wide'))+'</section>':
    '<section class="moneyBox wallet"><small>'+(state.test?'Тестовый магазин · ':'')+'Доступно к выплате</small><h2>'+rub(Math.max(0,report.balance))+'</h2>'+
    (report.balance<0?moneyLine('К зачёту из будущих продаж',-report.balance):'')+
    moneyLine('Ожидает начисления',report.held-report.retained)+(report.retained?moneyLine('Удержано до ручной сверки',report.retained):'')+moneyLine('В заявках',report.reserved)+moneyLine('Переведено',report.sent)+
    (canRequest?btn('payoutRequest','Запросить выплату','primary wide',report.balance):'')+
-   '<p>Сумма доступна через 24 часа после начала события. Открытые возвраты исключены из расчёта.</p></section>'
-  const breakdown=report?'<section class="moneyBox"><h3>За всё время</h3>'+moneyLine('Продажи билетов',report.gross)+
-   moneyLine('Возвращено',report.returned)+moneyLine('Возврат на проверке',report.reviewing)+moneyLine('Комиссия',report.fees)+moneyLine('Начислено',report.net)+
-   (sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':'')+'</section>':''
-  page.innerHTML=heading+'<div class="walletGrid">'+main+breakdown+calculator()+'</div>'+
-   (offline?reportExample():sales.length?incomeGraph(report):'')+
+   '<p>После окончания события собираем отзывы. Администратор проверяет проведение через 24 часа, без подтверждения гостей — через 72 часа. Споры приостанавливают выплату.</p></section>'
+  const download=report&&sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':''
+  $('#earnings').innerHTML=earningsCard(income)
+  $('#settlements').innerHTML='<div class="walletGrid">'+main+calculator()+'</div>'+download+
+   (offline?'<div class="surveyInvite"><b>Как выглядит опрос гостей?</b>'+btn('previewSurvey','Открыть пример')+'</div>':'')+
+   hostPanel()+(sales.length?incomeGraph(income):'')+
    (sales.length?'<h3 class="stamp">По событиям</h3>'+sales.map(eventReport).join(''):'')+
    (report?.history.length?'<h3 class="stamp">История выплат</h3><section class="moneyBox">'+report.history.map(t=>transferRow(t)).join('')+'</section>':'')
   $('.estimator').oninput=calculate
   calculate()
  }catch{
-  if(marker.isConnected)page.innerHTML='<div class="box">Не удалось загрузить расчёты. '+btn('finance','Повторить','primary')+'</div>'
+  if(marker.isConnected)marker.innerHTML='Не удалось загрузить расчёты. '+btn('refreshMoney','Повторить','primary')
  }
 }
 
@@ -995,14 +1125,16 @@ function profile(){
  page.innerHTML=`<div class="profileTop"><h2>Мой профиль</h2>${state.events.some(hosted)?btn('studio',icon('grid')+' Организатор','studioLink'):''}${btn('logout','Выйти из аккаунта')}</div>${ownerShortcuts()}<section class="profile shade" data-frame="${esc(state.prefs?.frame)}">${state.background?'<img class="posterFile" src="'+(offline?esc(state.background):'/background')+'" alt="">':photo(me.cover)}${avatar(me)}
  <h2>${esc(me.name)}</h2>${state.myHandle?'<b>@'+esc(state.myHandle)+'</b>':''}<div class="break">${state.room?'':esc(me.city)+' · '+esc(me.email)+' · '}Профиль №${me.id}</div><p class="${me.verified?'verified':''}">${mailLabel()}</p><p>${esc(me.bio)}</p>
  <div class="taste">${[state.prefs?.styles,me.interests].filter(Boolean).join(',').split(',').map(s=>s.trim()).filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join('')}</div><p> ${me.music?'<a target="_blank" rel="noopener" href="'+esc(me.music)+'">♫ Моя музыка</a>':''}</p>
- <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit','Оформить профиль')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Финансы')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
+ <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit',icon('spark')+' Оформить профиль','primary')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Подписка и доход')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
 
- ${profileLinks()}${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
- <div class="box bar membership"><div><h3>${icon('crown')} ${pro()?'PRO до '+date(me.pro,true)+' · ':''}Подписка организатора</h3>${active()?'Активна до '+date(me.until,true):'Создавайте свои события за '+price()+' на 30 дней'}</div>
- ${btn('plan',active()?'Продлить':'О подписке','primary')}</div>
+ ${surveyList(state.events)}${ticketShortcut(state.events)}${profileLinks()}
+ <div class="myActions">${btn('followedCreators',icon('users')+' Мои подписки')}${btn('jumpHistory',icon('clock')+' История')}${btn('chats',icon('talk')+' Чаты')}${btn('privacyCenter',icon('sliders')+' Настройки')}</div>
+ ${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
+ <div class="box bar membership"><div><h3>${icon('crown')} Подписка организатора</h3>${paidTerm()?tierName()+' · '+(active()?'до '+date(me.until,true):'Отменена'):planStatus()}</div>
+ ${btn('finance','Управление и доход','primary')}</div>
  <section class="bar box"><div><h3>${icon('users')} Друзья и компания</h3>${state.discover?'Друзей · '+state.people.filter(p=>p.accepted).length:'Найдите тех, кто разделяет ваши интересы'}</div>${btn('circle','Открыть')}</section>
  ${supportPanel()}${hostPanel()}${orderHistory()}
- <details class="box"><summary>Витрина и история посещений</summary>
+ <details class="box" id="myVisits"><summary>Витрина и история посещений</summary>
  <p>${state.events.some(e=>e.used)?'Первый выход':'Первый выход · после проверки билета на входе'}${state.events.some(hosted)?' · Организатор':''}</p>
  ${state.events.filter(e=>e.used).sort((a,b)=>b.date-a.date).map(e=>btn('detail',esc(e.title)+' · '+date(e.date,true),'wide',e.id)).join('')||'Пока нет посещений'}</details>
  ${organizerPanel()}<div class="title bar"><h2>Мои события</h2>${btn('create','＋ Создать','primary')}</div>`+grid(state.events.filter(hosted))
@@ -1051,7 +1183,7 @@ function renderGuests(panel){
  panel.querySelector('#guestList').innerHTML='<p class="muted">Показано '+rows.length+' из '+guests.length+'</p>'+ (rows.length?rows.map(g=>'<article class="doorGuest"><div><b>'+esc(g.name)+'</b><small>'+esc(g.tier==='Free'?'Бесплатный':g.tier)+(g.used?' · '+date(g.used):'')+'</small></div><span class="doorBadge '+g.status+'">'+guestLabels[g.status]+'</span></article>').join(''):'<p class="box">Нет гостей по выбранному фильтру.</p>')
  panel.querySelector('#guestRegulars').innerHTML=regulars.length?'<details class="box"><summary>Постоянные гости организатора</summary>'+regulars.map(u=>'<p>'+esc(u.name)+' · посещений '+u.visits+'</p>').join('')+'</details>':''
  const event=eventBy(+panel.dataset.id)
- const windowStart=event?.date-86400000,windowEnd=event?.date+86400000
+ const windowStart=event?.date-86400000,windowEnd=event?gateEnd(event):0
  const availability=offline?'Вход открыт · демо':scanOpen?'Вход открыт до '+date(windowEnd):stamp<windowStart?'Начало входа · '+date(windowStart):'Вход завершён'
  panel.querySelector('#guestStatus').textContent=panel.stale?'Нет связи. Список может быть устаревшим.':'Обновлено в '+new Date(stamp).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+availability
  panel.querySelector('[data-do=scanner]').disabled=panel.stale||!scanOpen
@@ -1100,6 +1232,8 @@ function create(e,template){
  <div id="stepTitle"></div><progress id="steps" max="5"></progress>
  <section> ${input('Название','title','',70)}${input('Город','city',me.city)}${input('Место и адрес','place','',100)}
  ${input('Дата и время на устройстве','date','',30,'datetime-local')}
+ ${input('Продолжительность в часах','duration',e?.duration||4,2,'number','min="1" max="72" step="1" required')}
+ <small>После окончания платного события владельцам билетов станет доступен опрос.</small>
  ${e?'':'<label>Повторять еженедельно<select name="weeks"><option value="1">Один раз</option>'+[2,3,4,5,6].map(n=>'<option value="'+n+'">Всего встреч · '+n+'</option>').join('')+'</select></label>'}
  ${input('Опубликовать после проверки с указанной даты (необязательно)','releaseAt','',30,'datetime-local','')}
  <label>Формат<select name="genre">${genres.map(g=>'<option>'+g+'</option>').join('')}</select></label>
@@ -1193,6 +1327,16 @@ async function save(action,data={}){
   modal.close()
   await load()
   if(['second','login','register','demo','profile','create','demoPay','roomPlan','verify'].includes(action))go('account')
+  if(action==='afterParty')return surveyReceipt(data.answer,false)
+  if(action==='reviewPayment')return notify('Решение сохранено')
+  if(action==='cancelPlan'||action==='restorePlan'){
+   if(me?.id===data.account)notify(action==='cancelPlan'?'Подписка отменена':'Доступ восстановлен')
+   return
+  }
+  if(action==='applyHost'&&data.kind==='npd'||action==='checkNpd'||action==='manualNpd'){
+   const item=state.checks?.find(c=>c.user===(data.id||me?.id))
+   if(item)return show('<h2>Самозанятость</h2>'+npdCard(item,!!me.admin)+btn('close','Закрыть','wide'))
+  }
   if(action.startsWith('support'))return helpThread(result.thread||data.id||state.cases[0].id)
   if(['circleJoin','circleQuit','befriend','dropFriend','acceptFriend'].includes(action))return circle()
   if(action==='sampleEvent'||action==='demoGuest'){
@@ -1277,6 +1421,10 @@ async function save(action,data={}){
    state={me:null,events:[],alerts:[],mail:state.mail,telegram:state.telegram,legalRevision:state.legalRevision}
    refreshCities();render()
    auth();error(Error('Сессия истекла. Войдите снова.'))
+  }else if(['cancelPlan','restorePlan'].includes(action)&&e.status===409){
+   modal.close()
+   await load().catch(error)
+   notify('Статус подписки изменился. Проверьте кабинет.')
   }else if(action==='verify'&&!modal.open){
    show('<h2>Проверка не завершена</h2><p>'+esc(e.message)+'</p>'+
     (e.status===404?'':btn('retryVerify','Проверить ещё раз','primary wide'))+
@@ -1304,6 +1452,13 @@ document.addEventListener('click',async ev=>{
   case 'copyEvent':return copyEvent()
   case 'sendEvent':return sendEvent(id)
   case 'savePoster':return savePoster(id)
+  case 'npdForm':return npdForm()
+  case 'checkNpd':case 'manualNpd':{
+   const c=state.checks.find(c=>c.user===id)
+   if(!c||offline)return
+   if(action==='manualNpd'&&!confirm('На сайте ФНС лично проверен ИНН '+c.inn+' за '+state.npdDay+' по Москве и получен положительный ответ? Действие записывается в журнал.'))return
+   return save(action,{id,consentStamp:c.consentStamp,checked:true})
+  }
   case 'hostForm':return hostForm()
   case 'trust':if(confirm('Данные сверены в реестре ФНС, полномочия заявителя подтверждены?'))return save(action,{id,checked:true});return
   case 'refuseHost':case 'revokeHost':return show('<h2>Решение по заявке</h2><form data-form="'+action+'" data-id="'+id+'">'+input('Причина','reason','',240)+submit('Подтвердить')+'</form>')
@@ -1359,6 +1514,19 @@ document.addEventListener('click',async ev=>{
   case 'jumpQueue':return $('#approvalQueue')?.scrollIntoView({block:'start'})
   case 'caseDecision':return save('resolve',{id,decision:b.closest('article').querySelector('select').value})
   case 'reopen':return save('reopen',{id})
+  case 'jumpHistory':{
+   const visit=$('#myVisits')
+   if(visit){visit.open=true;visit.scrollIntoView({block:'start'})}
+   return
+  }
+  case 'followedCreators':{
+   const list=new Map()
+   for(const e of state.events)if(e.status==='approved'&&state.following?.includes(e.owner)&&(!list.has(e.owner)||published(e)&&!published(list.get(e.owner))))list.set(e.owner,e)
+   show('<h2>Мои подписки</h2><p class="localHint">Организаторы, чьи события доступны вам сейчас.</p>'+
+    ([...list.values()].map(e=>btn('hostPage',artwork(e)+'<span>'+esc(e.host)+'<small>В афише · '+visible().filter(x=>x.owner===e.owner).length+'</small></span>'+icon('right'),'wide chatLine',e.id)).join('')||
+    '<p>Здесь появятся организаторы, на которых вы подпишетесь со страницы события.</p>'+btn('home','Смотреть афишу','primary wide')))
+   return
+  }
   case 'quickNav':return quickNav()
   case 'top':return window.scrollTo(0,0)
   case 'resetSearch':seatsOnly=false;orderBy='date';$('#query').value='';filterMode='all';category=chosen='';period=cost=offset=slide=0;render();$('#query').focus();return
@@ -1525,12 +1693,13 @@ document.addEventListener('click',async ev=>{
   case 'subscribe':return save(offline?'demoPay':state.room?'roomPlan':'pay',{tier:b.dataset.id})
   case 'purchase':return purchase(eventBy(id))
   case 'checkOrder':return save('verify',id?{event:id}:{})
+  case 'survey':return survey(eventBy(id))
+  case 'previewSurvey':return survey({id:0,title:'Вечеринка на крыше',used:true},true)
+  case 'releaseFunds':case 'freezeFunds':return paymentDecision(id,action==='releaseFunds')
   case 'payoutRequest':
    if(confirm('Запросить выплату '+rub(id)+'? Администратор проверит заявку и выполнит перевод через банк.'))return save(action,{amount:id})
    return
-  case 'payoutClaim':
-   if(confirm('Взять заявку №'+id+' в работу?'))return save(action,{id})
-   return
+  case 'payoutClaim':return claimTransfer(id)
   case 'payoutSent':case 'payoutReject':{
    const sent=action==='payoutSent'
    const t=state.transfers.find(t=>t.id===id)
@@ -1598,6 +1767,10 @@ document.addEventListener('click',async ev=>{
   case 'historyMore':return searchHistory($('#historyBox'),true)
   case 'guestFilter':{const panel=$('#guestPanel');if(panel){panel.filter=b.dataset.id;renderGuests(panel)}return}
   case 'plan':return plan()
+  case 'tariffs':return plans()
+  case 'cancelPlan':case 'restorePlan':return confirmPlan(action==='cancelPlan')
+  case 'applyPlan':return
+  case 'refreshMoney':return load().catch(error)
   case 'edit':return edit()
   case 'password':return show('<h2>Смена пароля</h2><form data-form="password">'+input('Текущий пароль','old','',128,'password')+input('Новый пароль','password','',128,'password','minlength="10" required')+submit('Изменить пароль')+'</form>')
   case 'detail':return details(eventBy(id))
@@ -1620,6 +1793,12 @@ document.addEventListener('submit',async ev=>{
  try{
   if(['refuseHost','revokeHost'].includes(action))data.id=Number(form.dataset.id)
   if(action==='supportNew'&&form.dataset.id)data.event=+form.dataset.id
+  if(action==='afterParty'){
+   if(form.dataset.preview==='1')return surveyReceipt(data.answer,true)
+   return save(action,{...data,id:+form.dataset.id})
+  }
+  if(action==='reviewPayment')return save(action,{...data,checked:!!data.checked,id:+form.dataset.id,decision:form.decision})
+  if(action==='payoutClaim')return save(action,{id:+form.dataset.id,recipientChecked:!!data.recipientChecked})
   if(action==='supportReply')data.id=+form.dataset.id
   if(action==='refund'){
    data.amount=+data.amount;data.id=+form.dataset.id;data.partial=data.amount<+form.dataset.total
@@ -1692,6 +1871,7 @@ document.addEventListener('submit',async ev=>{
   if(data.email)data.email=data.email.trim().toLowerCase()
   if(data.password&&!data.password.trim())throw Error('Пароль не может состоять только из пробелов')
   if(action==='applyHost'){
+   data.npdConsent=!!data.npdConsent
    data.disclose=!!data.disclose
    data.legalRevision=state.legalRevision
   }
@@ -1738,7 +1918,7 @@ document.addEventListener('submit',async ev=>{
     data.poster=offline?url:url.split(',')[1]
    }
    if(!form.isConnected)return
-   data.art=Number(data.art);data.price=Number(data.price);data.cap=Number(data.cap);data.date=Date.parse(data.date)
+   data.duration=Number(data.duration);data.art=Number(data.art);data.price=Number(data.price);data.cap=Number(data.cap);data.date=Date.parse(data.date)
    if(!(data.date>Date.now()+1000))throw Error('Выберите будущую дату')
    if(data.date>Date.now()+730*86400000)throw Error('Событие можно запланировать максимум на 730 дней вперёд')
   }
@@ -1777,7 +1957,7 @@ document.body.insertAdjacentHTML('beforeend','<button id="toTop" data-do="top" a
 window.addEventListener('scroll',()=>{$('#toTop').hidden=scrollY<innerHeight||section==='map'},{passive:true})
 $('#city').onchange=()=>{if(section==='venues')category='';if(section==='map'){atlas.target=0;mapMode='all';return manualAtlas()}filter()}
 let mapInstance, dialogMap, mapMode='all', filterMode='all'
-const pro=()=>me?.pro>Date.now()
+const pro=()=>active()&&me.pro>Date.now()
 function schematic(map,points){
  const cities=[
   {name:'Москва',center:[55.752,37.617],
@@ -1853,6 +2033,8 @@ function qr(code){
 function extraDetails(e){
  const owner=hosted(e)
  let html=''
+ if(e.endsAt)html+='<p>Окончание · '+date(e.endsAt,true)+'</p>'
+ if(e.surveyDue)html+=btn('survey','Как прошла встреча?','primary wide',e.id)
  if(owner&&e.status==='approved'&&e.date<=Date.now())html+=btn('writeStory','Как всё прошло?','wide',e.id)
  if(e.hostStats?.finished>=3)html+='<p>Доля событий без отмен · '+Math.round(100*(1-e.hostStats.canceled/e.hostStats.finished))+'% из '+e.hostStats.finished+'</p>'
  if(e.trusted)html+='<span class="badge">✓ Проверенный организатор</span> '
@@ -1896,6 +2078,7 @@ function plans(){
  const option=(tier,amount,text)=>'<section class="tariff '+tier+'"><div>'+icon('crown')+tier+'</div><h3>'+amount+' ₽ <small>/ 30 дней</small></h3><p>'+text+'</p>'+
  (!me?btn('resumePlan','Войти','primary wide'):offline||state.room?btn('subscribe','Попробовать '+tier,'primary wide',tier):!state.payments?'<small>Магазин пока не подключён</small>':pending?pending.tier===tier?btn('subscribe','Продолжить оплату','primary wide',tier)+btn('verify','Проверить оплату','wide'):'Сначала завершите текущий заказ':btn('subscribe','Выбрать '+tier,'primary wide',tier))+'</section>'
  show('<h2>Организаторам</h2><p>30 дней доступа, без автоматических списаний. Билеты оплачиваются отдельно.</p>'+
+ (me?btn('finance','Моя подписка и доход','wide'):'')+
  (offline||state.test?'<p class="badge">Деморежим · без реальных платежей</p>':'')+
  '<div class="tariffs">'+
  option('VIP',state.price,'Публикация после модерации, тарифы, промокоды, гости, статистика и проверка QR.')+
@@ -2169,6 +2352,7 @@ function renderInbox(tab){
  const rows=items.map(a=>{
   const text='<b>'+esc(a.title)+'</b><span>'+esc(a.body)+'</span><small>'+date(a.stamp)+'</small>'
   const style='notice'+(a.seen?'':' fresh')
+  if(a.body.startsWith('Как прошла встреча?')&&eventBy(a.event)?.surveyDue)return btn('survey',text,style,a.event)
   if(a.event===0)return btn(a.body.startsWith('Друзья')?'circle':a.body.startsWith('Поддержка')?'support':a.body.startsWith('Организатор')?'account':a.body.startsWith('Безопасность')?'security':a.body.startsWith('Подписка')?'plan':'finance',text,style)
   if((a.body.includes('упомянули')||a.body.startsWith('Объявление'))&&eventBy(a.event)?.joined)return btn('chat',text,style,a.event)
   return eventBy(a.event)?btn('detail',text,style,a.event):'<div class="'+style+'">'+text+'</div>'
@@ -2200,7 +2384,7 @@ function updateCount(){
 // The guest only reads their own state. The organizer's admission endpoint
 // remains the single source of truth for check-in, including a revoked pass.
 function planSnapshot(s){
- return JSON.stringify(s.events.filter(inSchedule).map(e=>[e.id,e.date,e.title,e.city,e.place,e.status,e.ticket,e.used,e.helper,e.waiting,e.queued,e.joined,e.refund,e.application,e.sent,e.incoming,e.tier,e.amount,e.lat,e.lng,e.remaining]))
+ return JSON.stringify(s.events.filter(inSchedule).map(e=>[e.id,e.surveyDue,e.date,e.title,e.city,e.place,e.status,e.ticket,e.used,e.helper,e.waiting,e.queued,e.joined,e.refund,e.application,e.sent,e.incoming,e.tier,e.amount,e.lat,e.lng,e.remaining]))
 }
 function syncWallet(fresh){
  const open=modal.open&&content.querySelector('.ticket[data-pass-id]')
@@ -2262,6 +2446,22 @@ async function pollSession(){
    return
   }
   if(fresh.alerts?.[0]?.id>(state.alerts?.[0]?.id||0))notify([fresh.alerts[0].body,fresh.alerts[0].title].filter(Boolean).join(' · '))
+  if(!modal.open&&['account','finance'].includes(section)&&fresh.me?.planRevision!==me?.planRevision){
+   state=fresh;me=fresh.me;render();return
+  }
+  if(section==='admin'){
+   for(const t of fresh.transfers||[]){
+    const row=page.querySelector('[data-transfer="'+t.id+'"]')
+    if(!row)continue
+    const old=state.transfers.find(x=>x.id===t.id)
+    if(t.suspended||t.status!==old?.status){
+     row.outerHTML=transferRow(t,true)
+     if(modal.open&&content.querySelector('form[data-id="'+t.id+'"]:is([data-form=payoutClaim],[data-form=payoutSent])')){
+      modal.close();notify('Статус выплаты изменился. Обновите расчёты.')
+     }
+    }
+   }
+  }
   if(syncWallet(fresh))return
   if(section==='map'&&!busy){
    const snapshot=s=>JSON.stringify(s.events.map(e=>[e.id,e.date,e.lat,e.lng,e.place,e.status,e.used,e.helper,e.remaining,e.price,e.title,e.city,e.joined,e.host,e.liked,e.companions]))
@@ -2542,11 +2742,48 @@ window.addEventListener('popstate',()=>{
  go(location.pathname==='/venues'?'venues':'home')
 })
 
-function hostPanel(){
- if(state.room)return ''
- const item=state.checks?.find(c=>c.user===me.id)
- return '<section class="box bar"><div><h3>Проверка организатора</h3>'+(me.trusted?'✓ Организатор проверен':item?.status==='pending'?'Заявка на рассмотрении':esc(item?.reason||'Подайте заявку от ИП или организации.'))+'</div>'+(!me.trusted&&item?.status!=='pending'?btn('hostForm','Подать заявку','primary'):'')+'</section>'
+const npdLink='<a class="reportLink" href="https://npd.nalog.ru/check-status/" target="_blank" rel="noopener noreferrer">Проверить на сайте ФНС ↗</a>'
+function npdCard(c,admin=false){
+ const outdated=c.npdDay&&c.npdDay!==state.npdDay
+ const valid=!outdated&&c.npdState==='yes'
+ const title=offline?'Учебная заявка · ФНС не запрашивалась':outdated?'Обновите статус за сегодня':
+  ({yes:'НПД подтверждён',no:'По этому ИНН НПД не подтверждён',waiting:'Проверка начата',unknown:'Сервис ФНС не ответил'})[c.npdState]||'Проверка ещё не выполнена'
+ const actions=offline||valid?'':btn('checkNpd','Обновить статус НПД','',c.user)+
+  (admin&&c.npdState==='unknown'&&!outdated?btn('manualNpd','Записать ручную сверку','',c.user):'')
+ return '<div class="npdStatus"><b>'+title+'</b>'+
+  (c.npdDay?'<small>'+esc(c.npdDay)+' · Москва'+(c.npdSource==='manual'?' · сверил администратор':'')+'</small>':'')+
+  '<p>'+(offline?'Статус можно проверить в серверной версии.':valid?'Статус действует до конца дня по Москве. Для платных продаж обновляйте его ежедневно.':'Для платных продаж и выплат нужна положительная проверка за сегодня.')+'</p>'+
+  '<div class="actions">'+actions+npdLink+'</div></div>'
 }
+function hostPanel(){
+ if(state.room||offline&&me.admin)return ''
+ const c=state.checks?.find(c=>c.user===me.id)
+ const processing=me.trusted||c?.status==='pending'
+ return '<section class="box hostVerify"><h3>Проверка организатора</h3><p>'+
+  (me.trusted?'Организатор проверен':c?.status==='pending'?'Заявка на рассмотрении. Администратор отдельно сверит личность и реквизиты.':esc(c?.reason||'Выберите, от чьего имени будете продавать билеты.'))+'</p>'+
+  (processing?c?.registry==='НПД'?npdCard(c):'':'<div class="actions">'+btn('npdForm','Самозанятый без ИП','primary')+btn('hostForm','ИП или организация')+'</div>')+'</section>'
+}
+function npdForm(){
+ if(state.room||!me||offline&&me.admin)return
+ if(!offline&&state.mail&&!me.verified)return mailbox('verify')
+ const demo=offline?'<p>Демо · используются вымышленные данные. Запрос в ФНС не отправляется.</p>':''
+ const fields=offline?'<input type="hidden" name="company" value="Демо"><input type="hidden" name="inn" value="Демо"><p>Учебный профиль · ИНН скрыт</p>':
+  input('Фамилия, имя и отчество (если есть)','company','',140)+
+  input('ИНН физического лица','inn','',12,'text','required inputmode="numeric" pattern="[0-9]{12}" autocomplete="off" placeholder="12 цифр"')+
+  '<label><input name="npdConsent" type="checkbox" required> Разрешаю передавать мой ИНН в ФНС для проверки статуса НПД сегодня и при повторной сверке заявки или действующего профиля продавца.</label>'+
+  legalLink('privacy','Обработка данных')+
+  '<details class="rules" '+(state.live?'open':'')+'><summary>Публичные данные продавца</summary>'+
+  '<p>Для реальных продаж заполните все поля. Укажите адрес для обращений, не адрес закрытого события.</p>'+
+  input('Адрес для обращений','address','',258,'text',state.live?'required':'')+
+  input('Электронная почта','contact','',160,'email',state.live?'required':'')+
+  input('Часы работы','hours','',100,'text',state.live?'required':'')+
+  '<label><input type="checkbox" name="disclose" '+(state.live?'required':'')+'> Разрешаю показывать покупателям ФИО, ИНН, статус продавца, адрес для обращений, почту и часы работы после одобрения.</label></details>'
+ show('<div class="npdIntro"><small>Проверка организатора</small><h2>Самозанятый без ИП</h2>'+demo+
+  '<p>Проверяем статус налога на профессиональный доход (НПД) на сегодня по Москве. Принадлежность ИНН отдельно проверяет администратор.</p></div>'+
+  '<form data-form="applyHost"><input name="kind" type="hidden" value="npd">'+fields+
+  submit(offline?'Создать учебную заявку':'Проверить и отправить заявку')+'</form>'+npdLink)
+}
+
 function hostForm(){
  const disclosure=offline?'':'<details class="rules" '+(state.live?'open':'')+'><summary>Публичные данные продавца</summary>'+
  '<p>Для платных событий нужны официальные реквизиты. Укажите адрес для обращений и рабочие контакты. Не публикуйте частный адрес проведения мероприятия.</p>'+
@@ -2558,8 +2795,10 @@ function hostForm(){
  show('<h2>Проверка организатора</h2><p>'+(offline?'Демо · используйте только вымышленные реквизиты.':'Проверяем формат и контрольные цифры. Сотрудник вручную сверяет данные с реестром ФНС и проверяет полномочия.')+'</p><form data-form="applyHost">'+input('Название компании или ИП','company','',140)+input('ИНН','inn','',12,'text','required inputmode="numeric" pattern="[0-9]{10}([0-9]{2})?"')+input('ОГРН или ОГРНИП','registry','',15,'text','required inputmode="numeric" pattern="[0-9]{13}([0-9]{2})?"')+disclosure+submit('Отправить на проверку')+'</form>')
 }
 function hostQueue(){
- const pending=state.checks?.filter(c=>c.status==='pending')||[]
- return pending.length?'<section class="box"><h3>Проверка организаторов · '+pending.length+'</h3>'+pending.map(c=>'<p class="break">'+esc(c.company)+' · '+esc(c.name)+' №'+c.user+'<br>ИНН '+esc(c.inn)+' · ОГРН / ИП '+esc(c.registry)+'</p>'+(c.contact?'<p class="break">Для покупателей · '+esc(c.address)+' · '+esc(c.contact)+' · '+esc(c.hours)+'</p>':'')+'<div class="actions"><a href="https://egrul.nalog.ru/" target="_blank" rel="noopener noreferrer">Реестр ФНС ↗</a>'+btn('trust','Подтвердить','primary',c.user)+btn('refuseHost','Отклонить','',c.user)+'</div>').join('')+'</section>':''
+ const pending=state.checks?.filter(c=>c.status==='pending'||c.registry==='НПД'&&c.status==='approved'&&
+   (c.npdDay!==state.npdDay||c.npdState!=='yes'))||[]
+ return pending.length?'<section class="box"><h3>Проверка организаторов · '+pending.length+'</h3>'+pending.map(c=>'<p class="break">'+esc(c.company)+' · '+esc(c.name)+' №'+c.user+'<br>ИНН '+esc(c.inn)+(c.registry==='НПД'?' · Самозанятый</p>'+npdCard(c,true):' · ОГРН / ИП '+esc(c.registry)+'</p>')+(c.contact?'<p class="break">Для покупателей · '+esc(c.address)+' · '+esc(c.contact)+' · '+esc(c.hours)+'</p>':'')+(c.status==='pending'?'<div class="actions">'+(c.registry==='НПД'?'':'<a href="https://egrul.nalog.ru/" target="_blank" rel="noopener noreferrer">Реестр ФНС ↗</a>')+
+ (c.registry!=='НПД'||c.npdDay===state.npdDay&&c.npdState==='yes'?btn('trust','Подтвердить','primary',c.user):'')+btn('refuseHost','Отклонить','',c.user)+'</div>':'')).join('')+'</section>':''
 }
 
 function supportPanel(){
