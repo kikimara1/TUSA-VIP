@@ -2297,6 +2297,143 @@ dialog:has(#creatorPage){width:min(780px,96%)}
 .card .explain{margin-top:8px;font-size:13px;color:var(--lilac);padding:8px 0}
 .card .explain svg{width:16px;height:16px}
 
+
+
+.adminLaunch{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.adminLaunch svg{width:18px;height:18px}
+#caseSearch{width:100%}
+#casesList .pastShow{margin-top:16px;border:1px solid var(--line);border-radius:16px;background:#ffffff04}
+#casesList .pastShow p{white-space:pre-line;font-size:15px}
+
+
+
+#page>.profile{isolation:isolate;border-radius:26px;overflow:hidden;padding:clamp(22px,3vw,44px);border:1px solid #ffffff0f}
+#page>.profile:after{background:linear-gradient(90deg,#0c0918ed 0%,#160d288f 50%,transparent 100%),linear-gradient(0deg,#0a0814cf 2%,transparent 96%)}
+#page>.profile h2{margin-bottom:5px;font-weight:800;letter-spacing:-.05em;overflow-wrap:anywhere}
+#page>.profile p:empty{display:none}
+#page>.profile>p:not(:empty){max-width:670px;overflow-wrap:anywhere}
+#page>.profile .actions button{min-height:44px;background:#14121fc2;border:1px solid #ffffff29;backdrop-filter:blur(16px);color:white;gap:6px}
+#page>.profile .actions button.primary{background:var(--accent);color:var(--ink)}
+#page>.profile .actions button:hover{border-color:var(--accent)}
+#page>.profile .actions svg,.myActions svg{width:18px;height:18px}
+#page>.profile .taste span{background:#e5cfff1c;color:#f6eeff}
+.profileLinks{margin-block:16px}
+.profileLinks button{min-height:98px;background:linear-gradient(130deg,#251d36,#17171d);position:relative}
+.profileLinks button:after{content:'↗';position:absolute;right:13px;top:11px;color:#c5b5e7;font-size:17px}
+.myActions{display:flex;flex-wrap:wrap;gap:8px}
+.myActions button{background:#ffffff08;border:1px solid var(--line);font-size:14px;min-height:45px}
+.myActions svg{color:var(--lilac)}
+.myActions button:hover{background:#ffffff16}
+.milestones .earned{background:linear-gradient(125deg,#243222,#17171e)!important}
+dialog:has(#messages){width:min(650px,96%)}
+#messages{scrollbar-color:#514367 transparent;scrollbar-width:thin}
+#messages .msg{border:1px solid var(--line);padding:14px 16px}
+#messages .msg.mine{background:linear-gradient(140deg,#392759,#302346)}
+#messages .msg .original{line-height:1.55}
+#chatForm{padding-top:12px;border-top:1px solid var(--line)}
+#roomInfo .clear{font-size:13px;color:var(--lilac)}
+#studio,#myVisits,#approvalQueue{scroll-margin-top:16px}
+@media(max-width:680px){
+ #page>.profile{padding:21px 17px;border-radius:22px}
+ #page>.profile .actions,.myActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #page>.profile .actions button,.myActions button{min-height:46px;font-size:12px;padding:8px;white-space:normal;overflow-wrap:anywhere}
+ #page>.profile .actions button.primary{grid-column:span 2;grid-row:1}
+ #page>.profile .actions button:last-child:nth-child(even):not(.primary){grid-column:span 2}
+ .profileLinks button{min-height:84px}
+ .profileLinks button:after{display:none}
+ #roomInfo{gap:4px}
+ #roomInfo .clear{font-size:12px}
+ #chatForm button.primary{padding:11px 12px}
+ #studio .saleRow{flex-wrap:wrap}
+ .saleRow .actions{max-width:100%}
+ .adminLaunch button{flex:auto;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .myActions button,.milestones>div+div>div,.chatLine{transition:background .22s ease,transform .22s ease,border-color .22s ease}
+ .creatorBanner,.curveBars,.milestones,.adminLaunch{animation:enterCard .24s ease-out}
+ .myActions button:active,.chatTabs button:active{transform:scale(.97)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Organizer membership and settlement statement */
+.financeTitle>div,.passLine,.planButtons{display:flex;align-items:center;gap:10px}
+.financeTitle>div,.planButtons{flex-wrap:wrap}
+.financeTitle button{font-size:14px}
+.subscriptionGrid{display:grid;grid-template-columns:1fr 1.12fr;gap:16px;margin:20px 0 16px}
+.subscriptionGrid>*{min-width:0}
+.subscriptionGrid .moneyBox{padding:clamp(22px,2.4vw,36px);position:relative;overflow:hidden;height:100%;isolation:isolate}
+.planPass{background:radial-gradient(ellipse at 98% 0%,#8c4ed37a,transparent 58%),linear-gradient(130deg,#372359,#221832 78%);border-color:#bca2ff42;display:flex;flex-direction:column;align-items:flex-start}
+.planPass:before{content:"";z-index:-1;position:absolute;inset:-170px -192px auto auto;width:400px;height:400px;border-radius:50%;background:repeating-radial-gradient(closest-side,transparent 0 12px,#e6c6ff29 13px,transparent 14px);transform:skew(-22deg) rotate(33deg)}
+.passLine{width:100%;font-size:17px;font-weight:750;letter-spacing:-.03em}
+.passLine svg{width:23px;height:23px;color:#d4b8ff}
+.passLine small,.passState{margin-left:auto;font-size:12px;line-height:1.35;letter-spacing:0;color:#c9c4d2;text-align:right;font-weight:600}
+.passState{padding:6px 12px;border-radius:24px;color:#e4ddf2;background:#150c24a1;white-space:nowrap}
+.passState.on{color:var(--accent)}
+.passState.on:before{display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;content:"";margin:0 6px 1px 0}
+.planPass h3,.earnings strong{font-size:clamp(36px,3.8vw,60px);font-weight:850;line-height:1.06;letter-spacing:-.055em;margin:28px 0 9px}
+.planPass h3{font-style:italic}
+.planPass b{font-size:16px}
+.planPass>small{margin-top:5px;color:#e0d4f9}
+.planPass p,.earnings p{line-height:1.52;color:#cdc7d9}
+.planButtons{margin-top:auto;padding-top:24px;width:100%}
+.planButtons button{font-size:14px;padding:13px 18px;min-height:44px}
+.planButtons .endPlan{background:#1b11285c;color:#f6eaff;border:1px solid #dcbaff4d}
+.planButtons .endPlan:hover{border-color:#ff9daa;color:#ffbac3}
+#planConfirm p{color:#d5d1df;line-height:1.58}
+.earnings{background:radial-gradient(ellipse at top right,#bbff5411,transparent 55%),#191a21;font-variant-numeric:tabular-nums}
+.earnings strong,.earnings .passLine svg{color:var(--accent)}
+.earnings strong{display:block;font-size:clamp(32px,3.5vw,52px)}
+.earnings .moneyLine{padding:9px 0;font-size:14px}
+.earnings p{font-size:13px;margin:12px 0 0}
+.splitRevenue{height:8px;display:flex;background:#ffffff14;border-radius:10px;overflow:hidden;margin:18px 0 8px}
+.splitRevenue i{background:var(--accent)}
+.splitRevenue i:nth-child(2){background:#b691ff}
+.splitRevenue i:last-child{background:#ff969e}
+.earnings .moneyLine span:before{display:inline-block;content:"";height:8px;width:8px;margin:0 8px 1px 0;background:#b691ff;border-radius:50%}
+.earnings .splitRevenue+.moneyLine span:before{display:none}
+.earnings .moneyLine+.moneyLine+.moneyLine span:before{background:#ff969e}
+#settlements .walletGrid{margin-bottom:16px}
+#settlements .walletGrid>.wallet{margin:0}
+#settlements .wallet h2{color:#fff;font-size:clamp(25px,2.5vw,36px)}
+#settlements .reportLink{display:inline-flex;margin:5px 0 18px}
+#settlements .wallet p+button{margin-top:17px}
+@media(max-width:850px){
+ .subscriptionGrid{grid-template-columns:1fr}
+ .subscriptionGrid .moneyBox{padding:20px}
+ .planPass h3,.earnings strong{margin-top:20px}
+}
+@media(max-width:560px){
+ .financeTitle{align-items:flex-start;gap:6px;flex-direction:column}
+ .financeTitle>div{width:100%;justify-content:space-between}
+ .financeTitle button{padding:8px;font-size:13px}
+ .subscriptionGrid{margin-top:10px;gap:12px}
+ .passLine{gap:7px;font-size:15px}
+ .passLine small,.passState{font-size:11px}
+ .passState{padding:5px 8px}
+ .planPass b{font-size:14px}
+ .planButtons{gap:8px;padding-top:16px}
+ .planButtons button{padding:11px 10px;font-size:13px;flex:auto}
+ .planPass p,.earnings p{font-size:13px}
+}
+@media(max-width:360px){
+ .subscriptionGrid .moneyBox{padding:15px}
+ .passLine{font-size:14px}
+ .passLine svg{width:19px}
+ .planButtons button{width:100%}
+}
+
+.hostVerify{background:linear-gradient(125deg,#2c2143,#191822 75%);margin:18px 0}
+.hostVerify h3,.npdIntro h2{margin:4px 0 10px}
+.npdIntro small,.npdStatus b{color:var(--accent)}
+.npdIntro p,.hostVerify p,.npdStatus p{color:#d1ccda;line-height:1.55;font-size:15px}
+.npdStatus{padding:18px;background:#100e18a8;border:1px solid #ffffff19;border-radius:18px;margin:12px 0}
+.npdStatus small{display:block;color:#c9c4d2;margin-top:8px}
+.npdStatus .actions,.hostVerify .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.npdStatus .reportLink,.npdIntro~.reportLink{font-size:14px;display:inline-block;margin:12px 0}
+.npdIntro~form label:has(input[type=checkbox]){font-size:14px;line-height:1.5}
+@media(max-width:540px){.hostVerify .actions button,.npdStatus .actions button{width:100%;white-space:normal}}
 </style>
 </head>
 <body data-look="Neon"><div id="sky" aria-hidden="true"></div>
@@ -15265,7 +15402,7 @@ async function attendeeList(id,op='list',silent=false){
  }finally{root.loading=false}
 }
 
-</script><script>const DEMO={"events": [{"application": null, "approval": false, "art": 5, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1798905600000, "demo": 1, "description": "Берите гитару и любимые песни. Играем по кругу.", "early": 280, "genre": "Квартирники", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 7, "incoming": [], "joined": 0, "lat": 55.755, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Гостиная на Лесной", "poster": 0, "posts": [], "price": 350, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Акустика на кухне", "trusted": 0, "vip": 700, "waiting": 0}, {"application": null, "approval": false, "art": 0, "bio": "", "cap": 120, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1798916400000, "demo": 1, "description": "Ночь мелодичного техно с живыми синтезаторами, лазерами и двумя танцполами. Дресс-код — фиолетовый или чёрный.", "early": 792, "genre": "Вечеринки", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 1, "incoming": [], "joined": 0, "lat": 55.743, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Клуб «Сфера»", "poster": 0, "posts": [], "price": 990, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 120, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Purple Pulse", "trusted": 0, "vip": 1980, "waiting": 0}, {"application": null, "approval": false, "art": 1, "bio": "", "cap": 500, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1798988400000, "demo": 1, "description": "Фестиваль под открытым небом. На закате играют электронные дуэты, после темноты — большое световое шоу.", "early": 0, "genre": "Фестивали", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 2, "incoming": [], "joined": 0, "lat": 55.755, "liked": 0, "lng": 37.641999999999996, "owner": 1, "photo": false, "place": "Парк «Волна»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 500, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Solar Fest", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 4, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1798992000000, "demo": 1, "description": "Знакомимся за партиями в Каркассон и Кодовые имена. Правила объясним.", "early": 0, "genre": "Настолки", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 8, "incoming": [], "joined": 0, "lat": 55.767, "liked": 0, "lng": 37.641999999999996, "owner": 1, "photo": false, "place": "Клуб «Кубик»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Ход за тобой", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 2, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799078400000, "demo": 1, "description": "Шесть раундов музыки и кино. Собираем команды на месте.", "early": 400, "genre": "Квизы", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 9, "incoming": [], "joined": 0, "lat": 55.779, "liked": 0, "lng": 37.592, "owner": 1, "photo": false, "place": "Бар «Кадр»", "poster": 0, "posts": [], "price": 500, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Квиз про нулевые", "trusted": 0, "vip": 1000, "waiting": 0}, {"application": null, "approval": false, "art": 2, "bio": "", "cap": 40, "city": "Санкт-Петербург", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799085600000, "demo": 1, "description": "Тёплый хаус на виниле. Захвати любимую пластинку для открытого сета.", "early": 0, "genre": "Хаус", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 3, "incoming": [], "joined": 0, "lat": 59.948, "liked": 0, "lng": 30.3, "owner": 1, "photo": false, "place": "Бар «Частота»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 40, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Vinyl Only", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 3, "bio": "", "cap": 60, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799157600000, "demo": 1, "description": "Провожаем солнце над городом под диско и фанк. На террасе есть пледы и горячий чай.", "early": 0, "genre": "На крыше", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 4, "incoming": [], "joined": 0, "lat": 55.779, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Sky Loft", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 60, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Выше крыш", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 3, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799164800000, "demo": 1, "description": "Короткометражки молодых режиссёров и обсуждение.", "early": 520, "genre": "Кино", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 10, "incoming": [], "joined": 0, "lat": 55.731, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Летняя веранда", "poster": 0, "posts": [], "price": 650, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Кино на крыше", "trusted": 0, "vip": 1300, "waiting": 0}, {"application": null, "approval": false, "art": 4, "bio": "", "cap": 30, "city": "Казань", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799251200000, "demo": 1, "description": "Музыкальное бинго и быстрые знакомства. Приходи один или с друзьями, команды собираем на месте.", "early": 0, "genre": "Знакомства", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 5, "incoming": [], "joined": 0, "lat": 55.771, "liked": 0, "lng": 49.144999999999996, "owner": 1, "photo": false, "place": "Лофт «Среда»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 30, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Случайные связи", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 5, "bio": "", "cap": 90, "city": "Санкт-Петербург", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799341200000, "demo": 1, "description": "Три независимые гитарные группы представят новые песни. После концерта остаёмся на джем.", "early": 0, "genre": "Концерты", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 6, "incoming": [], "joined": 0, "lat": 59.924, "liked": 0, "lng": 30.3, "owner": 1, "photo": false, "place": "Клуб «Ток»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 90, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Громче слов", "trusted": 0, "vip": 0, "waiting": 0}], "feeBps": 0, "legalRevision": "34.1", "live": false, "mail": false, "me": null, "mutedReminders": false, "operator": "", "payments": false, "price": 499, "proPrice": 999, "promotion": true, "recaps": [], "room": false, "stories": [], "streetMaps": true, "telegram": false, "test": false, "legal": {"revision": "34.1", "approved": false, "operator": "", "contact": "", "origin": "", "items": [{"id": "terms", "title": "Правила сервиса", "body": "Сервис для совершеннолетних. Указывайте правдивые сведения о возрасте. Перед оформлением билета проверьте дату, место, стоимость и возрастное ограничение. На площадке могут попросить документ.\nНе передавайте пароли, коды доступа и изображения билетов. Для передачи билета используйте функцию в аккаунте. Нельзя публиковать чужие контакты без основания, нарушать права на фото, музыку и тексты, выдавать себя за другого, угрожать, обманывать и предлагать запрещённые товары или услуги.\nСообщить о нарушении можно через кнопку «Пожаловаться» в событии или поддержку в кабинете. Обжалование также доступно в поддержке. При угрозе жизни или здоровью звоните 112."}, {"id": "privacy", "title": "Политика обработки персональных данных", "body": "Для регистрации и исполнения договора используются почта, хеш пароля, имя или псевдоним, подтверждение возраста, сведения о сеансах, заявках, билетах и платежах. Для защиты от злоупотреблений используются технические сведения о входах, включая адрес сети. Для отправки кодов используется подключённая почтовая служба. При оплате через ЮKassa данные карты вводятся у платёжного провайдера. Для чека может передаваться адрес почты.\nИмя, тариф и время отметки в списке гостей видит создатель события. После получения билета вы получаете доступ к чату события. Участники беседы видят отправленные сообщения и имена авторов. Встречи по интересам, поиск компании и дополнительные сведения профиля включаются по вашему выбору. Модераторы проверяют публикации и обращения. Контактные данные, подтверждающие документы и сведения банковских карт нельзя размещать в открытых полях.\nКамера и фото для входа обрабатываются на устройстве. Сервер проверяет код, событие и право прохода. Внешний сканер получает статус, при необходимости тариф и время отметки. Ключ действует до 12 часов. С окончанием срока доступ прекращается. Просроченные ключи и связанные квитанции повторных запросов очищаются при обращении к сервису. Сама отметка хранится с билетом.\nКарта запрашивает разрешение устройства. Сайт рассчитывает расстояния локально и не передаёт серверу координаты зрителя. Определение позиции самой системой или браузером регулируется их настройками. При отказе выберите город. Отдельное включение улиц позволяет OpenStreetMap получить IP и область карты. Функция отключена для закрытых точек. Координаты площадки, которые организатор отправляет с заявкой, хранятся на сервере.\nЭто отдельный HTML для демонстрации. Профиль, пробные покупки, сообщения и код подтверждения остаются в хранилище браузера. Здесь нет серверной базы, реальной почты или списаний. Используйте вымышленные сведения. Удалите данные страницы через настройки браузера. На устройстве могут сохраняться черновики, настройки и выбор оформления. Очищайте данные на чужом устройстве.\nИсправить данные можно в профиле. Удаление серверной учётной записи доступно в разделе «Безопасность» после завершения активных обязательств. Оно не стирает все записи об операциях, подтверждениях и исполнении обязательств. Направьте оператору запрос о доступе, целях, получателях, сроках, исправлении, прекращении обработки или удалении. Не присылайте пароль или QR. Вы вправе обратиться в Роскомнадзор или суд."}, {"id": "profile", "title": "Видимость профиля", "body": "При регистрации дополнительные сведения профиля скрыты. Вместо имени организатора со скрытым профилем посетители видят его номер. В разделе «Данные и правила» можно по отдельности разрешить публикацию имени или псевдонима, ника, описания и проверенной фотографии в открытой афише. Имя также может появиться с опубликованным отзывом. Эти сведения видны неопределённому кругу посетителей для представления автора и организатора. Выбор распространяется на последующие изменения этих полей до отзыва, удаления аккаунта или смены редакции. В любой момент снимите отдельные отметки или выберите «Скрыть всё».\nПоиск компании включается отдельно. Другим участникам поиска видны имя, ник, город, интересы, описание и проверенная фотография. Чтобы покинуть его, откройте «Друзья и компания» и подтвердите выход. Связи, личная переписка и приглашения будут удалены.\nНе указывайте домашний адрес, документы, телефон и данные третьих лиц в описании. Сведения продавца, обязательные для оформления покупки, показываются отдельно от личного профиля."}, {"id": "presence", "title": "Показ имени на встрече", "body": "Только после прохода по билету вы можете отдельно разрешить показ имени и статуса «На месте» другим прошедшим по билету гостям того же события. Точные координаты и маршрут другим людям не отправляются. Отметка означает добровольное сообщение гостя и не подтверждает, что он всё ещё на площадке.\nПоказ ограничен 90 минутами и закрытием входа. Отказ не влияет на билет, вход, карту или чат. Отозвать разрешение можно в разделе «Кто на месте» и в «Данные и правила». После отзыва обновление уже открытых списков у остальных гостей может занять несколько секунд."}, {"id": "recommendations", "title": "Правила рекомендательных технологий", "body": "На сайте применяются рекомендательные технологии. Общая афиша работает без подбора по личным интересам. На верхней витрине учитываются доступность карточки для витрины и число оформленных мест. В тестовой афише могут быть демонстрационные приоритеты.\nПерсональный подбор включается отдельно на устройстве в «Данные и правила». Для раздела «Для меня» браузер использует слова из указанных интересов и жанров, список избранного, записи на мероприятия и подписки на организаторов. На другие площадки эти данные для расчёта не отправляются.\nВ подборку попадают доступные события с местами, кроме собственных и уже выбранных. Подписка на организатора даёт 5 баллов, совпадение формата с избранным или билетом даёт 2, близкий формат даёт 1 вместо 2. Совпадения слов дают по 2 балла, суммарно до 4. Приоритет у большего результата, затем у более раннего начала. Если совпадений нет, показываются доступные встречи. Подбор не меняет цены и условия входа.\nВыключить подбор можно там же. Для просмотра без персонального ранжирования выберите «Все события». Обращения по рекомендациям принимает оператор по адресу, указанному вверху страницы."}, {"id": "sale", "title": "Билеты, оплата и возвраты", "body": "Перед оплатой проверьте сведения о продавце и организаторе, дату и часовой пояс, формат, адрес или порядок его раскрытия, возраст, стоимость и тариф. Один билет рассчитан на одного гостя. Показывайте только актуальный QR из кабинета. Скриншот можно скопировать. При передаче билета прежний код теряет силу. Проход возможен после подтверждения сервером.\nДемонстрационные операции проходят без списания. При реальной покупке дождитесь подтверждения оплаты и проверьте «Мои билеты». При задержке используйте проверку платежа и поддержку. Не платите за тот же заказ повторно. Статус платежа и QR для входа не заменяют кассовый чек.\nДля возврата откройте билет и нажмите «Запросить возврат». На время проверки QR блокируется. При отмене, переносе, утрате доступа к кнопке или споре обратитесь также к продавцу и в поддержку с номером заказа. Обращение по подписке можно направить теми же способами. Не присылайте реквизиты карты. Сроки и сумма зависят от вида услуги и законного основания. Обязательные права потребителя сохраняются."}, {"id": "organizers", "title": "Организаторы, подписка и безопасность", "body": "Подписка даёт возможность подавать события на модерацию в течение 30 дней. Продление по новой покупке, автоматического списания нет. Цена и комиссия показаны перед оформлением. Подписка не гарантирует публикации и продаж. Для платных событий требуется проверка организатора. Выплаты по заявкам проходят отдельную проверку.\nОрганизатор проверяет права на площадку и контент, вместимость, безопасность, правила шума и возрастной допуск. Не указывайте закрытый адрес в тексте или на афише. Для контроля входа назначайте только уполномоченных лиц, отключайте ключи после смены. Списки гостей и QR нельзя использовать для рекламы и передавать посторонним."}]}};
+</script><script>const DEMO={"events": [{"application": null, "approval": false, "art": 5, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1798992000000, "demo": 1, "description": "Берите гитару и любимые песни. Играем по кругу.", "early": 280, "genre": "Квартирники", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 7, "incoming": [], "joined": 0, "lat": 55.755, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Гостиная на Лесной", "poster": 0, "posts": [], "price": 350, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Акустика на кухне", "trusted": 0, "vip": 700, "waiting": 0}, {"application": null, "approval": false, "art": 0, "bio": "", "cap": 120, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799002800000, "demo": 1, "description": "Ночь мелодичного техно с живыми синтезаторами, лазерами и двумя танцполами. Дресс-код — фиолетовый или чёрный.", "early": 792, "genre": "Вечеринки", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 1, "incoming": [], "joined": 0, "lat": 55.743, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Клуб «Сфера»", "poster": 0, "posts": [], "price": 990, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 120, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Purple Pulse", "trusted": 0, "vip": 1980, "waiting": 0}, {"application": null, "approval": false, "art": 1, "bio": "", "cap": 500, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799074800000, "demo": 1, "description": "Фестиваль под открытым небом. На закате играют электронные дуэты, после темноты — большое световое шоу.", "early": 0, "genre": "Фестивали", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 2, "incoming": [], "joined": 0, "lat": 55.755, "liked": 0, "lng": 37.641999999999996, "owner": 1, "photo": false, "place": "Парк «Волна»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 500, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Solar Fest", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 4, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799078400000, "demo": 1, "description": "Знакомимся за партиями в Каркассон и Кодовые имена. Правила объясним.", "early": 0, "genre": "Настолки", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 8, "incoming": [], "joined": 0, "lat": 55.767, "liked": 0, "lng": 37.641999999999996, "owner": 1, "photo": false, "place": "Клуб «Кубик»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Ход за тобой", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 2, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799164800000, "demo": 1, "description": "Шесть раундов музыки и кино. Собираем команды на месте.", "early": 400, "genre": "Квизы", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 9, "incoming": [], "joined": 0, "lat": 55.779, "liked": 0, "lng": 37.592, "owner": 1, "photo": false, "place": "Бар «Кадр»", "poster": 0, "posts": [], "price": 500, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Квиз про нулевые", "trusted": 0, "vip": 1000, "waiting": 0}, {"application": null, "approval": false, "art": 2, "bio": "", "cap": 40, "city": "Санкт-Петербург", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799172000000, "demo": 1, "description": "Тёплый хаус на виниле. Захвати любимую пластинку для открытого сета.", "early": 0, "genre": "Хаус", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 3, "incoming": [], "joined": 0, "lat": 59.948, "liked": 0, "lng": 30.3, "owner": 1, "photo": false, "place": "Бар «Частота»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 40, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Vinyl Only", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 3, "bio": "", "cap": 60, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799244000000, "demo": 1, "description": "Провожаем солнце над городом под диско и фанк. На террасе есть пледы и горячий чай.", "early": 0, "genre": "На крыше", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 4, "incoming": [], "joined": 0, "lat": 55.779, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Sky Loft", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 60, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Выше крыш", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 3, "bio": "", "cap": 16, "city": "Москва", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799251200000, "demo": 1, "description": "Короткометражки молодых режиссёров и обсуждение.", "early": 520, "genre": "Кино", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 10, "incoming": [], "joined": 0, "lat": 55.731, "liked": 0, "lng": 37.617, "owner": 1, "photo": false, "place": "Летняя веранда", "poster": 0, "posts": [], "price": 650, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 16, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Кино на крыше", "trusted": 0, "vip": 1300, "waiting": 0}, {"application": null, "approval": false, "art": 4, "bio": "", "cap": 30, "city": "Казань", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799337600000, "demo": 1, "description": "Музыкальное бинго и быстрые знакомства. Приходи один или с друзьями, команды собираем на месте.", "early": 0, "genre": "Знакомства", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 5, "incoming": [], "joined": 0, "lat": 55.771, "liked": 0, "lng": 49.144999999999996, "owner": 1, "photo": false, "place": "Лофт «Среда»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 30, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Случайные связи", "trusted": 0, "vip": 0, "waiting": 0}, {"application": null, "approval": false, "art": 5, "bio": "", "cap": 90, "city": "Санкт-Петербург", "color": "#b5ff60", "companions": 0, "cover": 0, "date": 1799427600000, "demo": 1, "description": "Три независимые гитарные группы представят новые песни. После концерта остаёмся на джем.", "early": 0, "genre": "Концерты", "handle": null, "helper": false, "host": "TUSA • Демо", "hostStats": {"canceled": 0, "finished": 0}, "id": 6, "incoming": [], "joined": 0, "lat": 59.924, "liked": 0, "lng": 30.3, "owner": 1, "photo": false, "place": "Клуб «Ток»", "poster": 0, "posts": [], "price": 0, "private": 0, "promoted": false, "queued": false, "quiet": false, "rating": null, "reason": "", "remaining": 90, "sent": false, "slideCount": 0, "status": "approved", "ticket": null, "title": "Громче слов", "trusted": 0, "vip": 0, "waiting": 0}], "feeBps": 500, "legalRevision": "34.1", "live": false, "mail": false, "me": null, "mutedReminders": false, "operator": "", "payments": false, "price": 499, "proPrice": 999, "promotion": true, "recaps": [], "room": false, "stories": [], "streetMaps": true, "telegram": false, "test": false, "legal": {"revision": "34.1", "approved": false, "operator": "", "contact": "", "origin": "", "items": [{"id": "terms", "title": "Правила сервиса", "body": "Сервис для совершеннолетних. Указывайте правдивые сведения о возрасте. Перед оформлением билета проверьте дату, место, стоимость и возрастное ограничение. На площадке могут попросить документ.\nНе передавайте пароли, коды доступа и изображения билетов. Для передачи билета используйте функцию в аккаунте. Нельзя публиковать чужие контакты без основания, нарушать права на фото, музыку и тексты, выдавать себя за другого, угрожать, обманывать и предлагать запрещённые товары или услуги.\nСообщить о нарушении можно через кнопку «Пожаловаться» в событии или поддержку в кабинете. Обжалование также доступно в поддержке. При угрозе жизни или здоровью звоните 112."}, {"id": "privacy", "title": "Политика обработки персональных данных", "body": "Для регистрации и исполнения договора используются почта, хеш пароля, имя или псевдоним, подтверждение возраста, сведения о сеансах, заявках, билетах и платежах. Для защиты от злоупотреблений используются технические сведения о входах, включая адрес сети. Для отправки кодов используется подключённая почтовая служба. При оплате через ЮKassa данные карты вводятся у платёжного провайдера. Для чека может передаваться адрес почты.\nИмя, тариф и время отметки в списке гостей видит создатель события. После получения билета вы получаете доступ к чату события. Участники беседы видят отправленные сообщения и имена авторов. Встречи по интересам, поиск компании и дополнительные сведения профиля включаются по вашему выбору. Модераторы проверяют публикации и обращения. Контактные данные, подтверждающие документы и сведения банковских карт нельзя размещать в открытых полях.\nКамера и фото для входа обрабатываются на устройстве. Сервер проверяет код, событие и право прохода. Внешний сканер получает статус, при необходимости тариф и время отметки. Ключ действует до 12 часов. С окончанием срока доступ прекращается. Просроченные ключи и связанные квитанции повторных запросов очищаются при обращении к сервису. Сама отметка хранится с билетом.\nКарта запрашивает разрешение устройства. Сайт рассчитывает расстояния локально и не передаёт серверу координаты зрителя. Определение позиции самой системой или браузером регулируется их настройками. При отказе выберите город. Отдельное включение улиц позволяет OpenStreetMap получить IP и область карты. Функция отключена для закрытых точек. Координаты площадки, которые организатор отправляет с заявкой, хранятся на сервере.\nЭто отдельный HTML для демонстрации. Профиль, пробные покупки, сообщения и код подтверждения остаются в хранилище браузера. Здесь нет серверной базы, реальной почты или списаний. Используйте вымышленные сведения. Удалите данные страницы через настройки браузера. На устройстве могут сохраняться черновики, настройки и выбор оформления. Очищайте данные на чужом устройстве.\nИсправить данные можно в профиле. Удаление серверной учётной записи доступно в разделе «Безопасность» после завершения активных обязательств. Оно не стирает все записи об операциях, подтверждениях и исполнении обязательств. Направьте оператору запрос о доступе, целях, получателях, сроках, исправлении, прекращении обработки или удалении. Не присылайте пароль или QR. Вы вправе обратиться в Роскомнадзор или суд."}, {"id": "profile", "title": "Видимость профиля", "body": "При регистрации дополнительные сведения профиля скрыты. Вместо имени организатора со скрытым профилем посетители видят его номер. В разделе «Данные и правила» можно по отдельности разрешить публикацию имени или псевдонима, ника, описания и проверенной фотографии в открытой афише. Имя также может появиться с опубликованным отзывом. Эти сведения видны неопределённому кругу посетителей для представления автора и организатора. Выбор распространяется на последующие изменения этих полей до отзыва, удаления аккаунта или смены редакции. В любой момент снимите отдельные отметки или выберите «Скрыть всё».\nПоиск компании включается отдельно. Другим участникам поиска видны имя, ник, город, интересы, описание и проверенная фотография. Чтобы покинуть его, откройте «Друзья и компания» и подтвердите выход. Связи, личная переписка и приглашения будут удалены.\nНе указывайте домашний адрес, документы, телефон и данные третьих лиц в описании. Сведения продавца, обязательные для оформления покупки, показываются отдельно от личного профиля."}, {"id": "presence", "title": "Показ имени на встрече", "body": "Только после прохода по билету вы можете отдельно разрешить показ имени и статуса «На месте» другим прошедшим по билету гостям того же события. Точные координаты и маршрут другим людям не отправляются. Отметка означает добровольное сообщение гостя и не подтверждает, что он всё ещё на площадке.\nПоказ ограничен 90 минутами и закрытием входа. Отказ не влияет на билет, вход, карту или чат. Отозвать разрешение можно в разделе «Кто на месте» и в «Данные и правила». После отзыва обновление уже открытых списков у остальных гостей может занять несколько секунд."}, {"id": "recommendations", "title": "Правила рекомендательных технологий", "body": "На сайте применяются рекомендательные технологии. Общая афиша работает без подбора по личным интересам. На верхней витрине учитываются доступность карточки для витрины и число оформленных мест. В тестовой афише могут быть демонстрационные приоритеты.\nПерсональный подбор включается отдельно на устройстве в «Данные и правила». Для раздела «Для меня» браузер использует слова из указанных интересов и жанров, список избранного, записи на мероприятия и подписки на организаторов. На другие площадки эти данные для расчёта не отправляются.\nВ подборку попадают доступные события с местами, кроме собственных и уже выбранных. Подписка на организатора даёт 5 баллов, совпадение формата с избранным или билетом даёт 2, близкий формат даёт 1 вместо 2. Совпадения слов дают по 2 балла, суммарно до 4. Приоритет у большего результата, затем у более раннего начала. Если совпадений нет, показываются доступные встречи. Подбор не меняет цены и условия входа.\nВыключить подбор можно там же. Для просмотра без персонального ранжирования выберите «Все события». Обращения по рекомендациям принимает оператор по адресу, указанному вверху страницы."}, {"id": "sale", "title": "Билеты, оплата и возвраты", "body": "Перед оплатой проверьте сведения о продавце и организаторе, дату и часовой пояс, формат, адрес или порядок его раскрытия, возраст, стоимость и тариф. Один билет рассчитан на одного гостя. Показывайте только актуальный QR из кабинета. Скриншот можно скопировать. При передаче билета прежний код теряет силу. Проход возможен после подтверждения сервером.\nДемонстрационные операции проходят без списания. При реальной покупке дождитесь подтверждения оплаты и проверьте «Мои билеты». При задержке используйте проверку платежа и поддержку. Не платите за тот же заказ повторно. Статус платежа и QR для входа не заменяют кассовый чек.\nДля возврата откройте билет и нажмите «Запросить возврат». На время проверки QR блокируется. При отмене, переносе, утрате доступа к кнопке или споре обратитесь также к продавцу и в поддержку с номером заказа. Обращение по подписке можно направить теми же способами. Не присылайте реквизиты карты. Сроки и сумма зависят от вида услуги и законного основания. Обязательные права потребителя сохраняются."}, {"id": "organizers", "title": "Организаторы, подписка и безопасность", "body": "Подписка даёт возможность подавать события на модерацию в течение 30 дней. Продление по новой покупке, автоматического списания нет. Цена и комиссия показаны перед оформлением. Подписка не гарантирует публикации и продаж. Для платных событий требуется проверка организатора. Выплаты по заявкам проходят отдельную проверку.\nОрганизатор проверяет права на площадку и контент, вместимость, безопасность, правила шума и возрастной допуск. Не указывайте закрытый адрес в тексте или на афише. Для контроля входа назначайте только уполномоченных лиц, отключайте ключи после смены. Списки гостей и QR нельзя использовать для рекламы и передавать посторонним."}]}};
 // The standalone HTML keeps credentials separate from the simulated site state.
 function browserRecord(store,method,value){
  return new Promise((resolve,reject)=>{
@@ -15333,6 +15470,7 @@ async function openProfile(action,d){
  profile.legalRevision=DEMO.legalRevision
  profile.legal=DEMO.legal
  profile.promotion=DEMO.promotion
+ profile.feeBps=DEMO.feeBps
  profile.accepted??=record.accepted||[]
  // Older releases allowed a booking under the temporary moderator (id 101).
  // That role never had its own stored profile or wallet.
@@ -15367,6 +15505,8 @@ async function simulate(action,d){
  const l=signingIn?await openProfile(action,d):action==='logout'?freshLocal():structuredClone(local)
  if(action&&!l.me&&action!=='logout')throw Error('Войдите в аккаунт')
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
+ if(['create','sampleEvent','resubmit'].includes(action)&&(l.me.planCanceled||!(l.me.until>Date.now())))
+  throw Error('Для публикации нужна активная подписка')
  const e=l.events.find(x=>x.id===d.id)
  if(l.me?.admin&&['demoBuy','join','leave','demoPay','company','queue','unqueue','apply'].includes(action))
   throw Error('Для этого действия вернитесь к участнику в профиле.')
@@ -15378,7 +15518,7 @@ async function simulate(action,d){
  }
  let admissionResult
  switch(action){
-  case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
+  case 'applyHost':l.checks=[{...d,registry:d.kind==='npd'?'НПД':d.registry,status:'pending',user:l.account.id,name:l.account.name}];break
   case 'trust':case 'refuseHost':case 'revokeHost':
    l.account.trusted=action==='trust'
    if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
@@ -15433,7 +15573,16 @@ async function simulate(action,d){
    else l.following.push(e.owner)
    break
   case 'report':l.reports.push({id:Date.now(),event:e.id,reason:d.reason});break
-  case 'resolve':l.reports=l.reports.filter(r=>r.id!==d.id);break
+  case 'resolve':case 'reopen':{
+   if(!l.me.admin)throw Error('Нужны права администратора')
+   const record=l.reports.find(r=>r.id===d.id)
+   const closing=action==='resolve'
+   if(!record||!!record.closed===closing)throw Error('Статус уже изменился')
+   record.closed=closing
+   ;(l.reviewLog??=[]).unshift({...record,stamp:Date.now(),actor:l.me.id,decision:closing?d.decision:'reopened'})
+   l.reviewLog=l.reviewLog.slice(0,50)
+   break
+  }
   case 'refund':e.refund=1;l.refunds.push({id:String(e.id),amount:e.amount,remote:'Демо'});break
   case 'refundCheck':case 'refundDeny':{
    const order=l.events.find(x=>String(x.id)===d.order)
@@ -15475,7 +15624,18 @@ async function simulate(action,d){
    admissionResult={status:'admitted',guest:guest.name,tier:guest.tier,stamp:guest.used}
    break
   }
+  case 'cancelPlan':case 'restorePlan':{
+   const cancel=action==='cancelPlan'
+   if(l.me.id!==l.account.id||l.me.id!==d.account||d.revision!==(l.me.planRevision||0)||
+      l.me.until!==d.until||l.me.until<=Date.now()||!!l.me.planCanceled===cancel)
+    throw Error('Подписка изменилась или истекла. Обновите кабинет.')
+   l.me.planCanceled=cancel
+   l.me.planRevision=d.revision+1
+   break
+  }
   case 'demoPay':
+   l.me.planCanceled=false
+   l.me.planRevision=(l.me.planRevision||0)+1
    if(d.tier==='PRO')l.me.pro=Math.max(Date.now(),l.me.pro||0)+30*86400000
    l.me.until=Math.max(Date.now(),l.me.until)+30*86400000
    l.orders.unshift({user:l.me.id,status:'paid',tier:d.tier,amount:d.tier==='PRO'?l.proPrice:l.price,created:Date.now()})
@@ -15553,8 +15713,15 @@ async function simulate(action,d){
  local=l
  if(admissionResult)return admissionResult
  const view=structuredClone(l)
+ if(view.me&&view.me.until<=Date.now())view.me.planCanceled=false
+ if(!view.me?.admin){view.reports=[];view.reviewLog=[]}
+ else{
+  view.reviewLog=(view.reviewLog||[]).map(r=>({...r,closed:view.reports.some(x=>x.id===r.id&&x.closed)}))
+  view.reports=view.reports.filter(r=>!r.closed).reverse()
+ }
  for(const item of view.events){
   if(item.owner===l.account.id){
+   if(l.account.planCanceled||!(l.account.pro>Date.now()))item.promoted=false
    const fields=l.publicFields||[]
    item.handle=fields.includes('handle')?l.myHandle:null
    item.bio=fields.includes('bio')?l.account.bio:''
@@ -15617,7 +15784,7 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const btn=(action,text,classes='',id='')=>`<button class="${classes}" data-do="${action}" data-id="${id}">${text}</button>`
 const photo=i=>`<span class="photo${i===0?' pulse':''}" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`
 const date=(t,full=false)=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:full?'long':'short',year:full?'numeric':undefined,hour:'2-digit',minute:'2-digit'})
-const active=()=>me?.until>Date.now()
+const active=()=>me?.until>Date.now()&&!me.planCanceled
 const avatar=u=>u.photo?`<img class="avatar" alt="Аватар" style="--ring:${u.color}" src="${offline?u.photo:'/avatar/'+u.id}">`:`<span class="avatar" style="--ring:${u.color}">${esc(Array.from(u.name)[0])}</span>`
 const price=()=>state.price+' ₽'
 const published=e=>e.status==='approved'&&e.date>Date.now()
@@ -15938,7 +16105,7 @@ pop.addEventListener('click',ev=>{if(ev.target.closest('button'))hideProfile()})
 function profileMenu(){
  hideProfile()
  pop.innerHTML=me?'<div class="menuName">'+avatar(me)+'<div><b>'+esc(me.name)+'</b><small>'+mailLabel()+'</small></div></div>'+
- btn('account',icon('user')+'Мой профиль')+btn('plans',icon('ticket')+'Мои билеты')+
+ btn('account',icon('user')+'Мой профиль')+btn('finance',icon('crown')+'Подписка и доход')+btn('plans',icon('ticket')+'Мои билеты')+
  (staffEvents().length?btn('doorList',icon('scan')+'Контроль входа','mailLink'):'')+
  btn('likes',icon('heart')+'Избранное')+btn('circle',icon('user')+'Друзья')+((offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту','mailLink'):'')+
  btn('logout','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg>Выйти из профиля'):''
@@ -16323,7 +16490,7 @@ function policies(keys=null){
  (offline?'':legalLink('','Все документы').replace('/legal/','/legal'))+'</div>'
 }
 function sellerBox(s){
- return s?'<details class="rules seller"><summary>Продавец · '+esc(s.company)+'</summary><p>ИНН '+esc(s.inn)+' · ОГРН / ОГРНИП '+esc(s.registry)+'</p><p>'+esc(s.address)+'<br>'+esc(s.hours)+'<br>'+esc(s.contact)+'</p></details>':''
+ return s?'<details class="rules seller"><summary>Продавец · '+esc(s.company)+'</summary><p>ИНН '+esc(s.inn)+(s.registry==='НПД'?' · Самозанятый':' · ОГРН / ОГРНИП '+esc(s.registry))+'</p><p>'+esc(s.address)+'<br>'+esc(s.hours)+'<br>'+esc(s.contact)+'</p></details>':''
 }
 function preferenceKey(){return 'tusa-personal-'+(offline?'local':'server')+'-'+(me?.id||'guest')}
 function personalized(){
@@ -16382,7 +16549,7 @@ function auth(signup=false){
  ${signup?'<details class="rules"><summary>Условия и обработка данных</summary>'+policies()+'</details><label><input type="checkbox" name="terms" required> Принимаю условия использования</label><label><input type="checkbox" name="privacy" required> Ознакомился с политикой обработки данных</label><label><input type="checkbox" name="adult" required> Мне исполнилось 18 лет</label>':''}
  ${submit(signup?'Зарегистрироваться':'Войти')}</form>`+btn(signup?'login':'register',signup?'Уже есть аккаунт':'Создать аккаунт','wide')+(!signup&&!offline&&state.mail?btn('forgot','Забыли пароль?','wide'):'')+(state.telegram?btn('telegram','Войти через Telegram','wide'):''))
 }
-function plan(){plans()}
+function plan(){return me?.until?go('finance'):plans()}
 function calendarFile(e,minutes){
  if(!e||!published(e))return error(Error('Событие уже недоступно'))
  if(minutes&&e.date-minutes*60000<=Date.now())return error(Error('Время напоминания уже прошло. Выберите другой вариант.'))
@@ -16506,20 +16673,73 @@ function calculate(){
  $('#projection').innerHTML=moneyLine('Выручка',gross)+moneyLine('Комиссия · '+feeLabel(),fees)+moneyLine('Организатору',gross-fees)
 }
 
-function reportExample(){
- const shows=[
-  {title:'Джаз на крыше',sold:20,gross:1600000,returned:80000,reviewing:0,fees:76000,date:Date.now()-3*86400000},
-  {title:'Ночь настолок',sold:12,gross:480000,returned:0,reviewing:40000,fees:22000,date:Date.now()+86400000}
- ]
- return '<details class="moneyBox demoSales"><summary>Пример отчёта по двум встречам</summary>'+
-  '<small>Учебные данные с комиссией 5%. Ставка калькулятора задаётся отдельно.</small>'+
-  moneyLine('Продажи билетов',2080000)+moneyLine('Возвращено',80000)+moneyLine('Возврат на проверке',40000)+
-  moneyLine('Комиссия',98000)+moneyLine('Начислено',1862000)+shows.map(eventReport).join('')+'</details>'
+const paidTerm=()=>me?.until>Date.now()
+const canceledTerm=()=>paidTerm()&&me.planCanceled
+const tierName=()=>me?.pro>Date.now()?'PRO':'VIP'
+function planStatus(){
+ if(canceledTerm())return 'Отменена'
+ if(active())return 'Активна'
+ return me.until?'Срок истёк':'Нет подписки'
+}
+function subscriptionCard(){
+ const paid=paidTerm(),paused=canceledTerm()
+ const details=paid?
+   (paused?'Восстановление бесплатно до ':'Действует до ')+date(me.until,true):
+   (me.until?'Закончилась '+date(me.until,true):'От '+price()+' за 30 дней')
+ const actions=paused?btn('restorePlan','Восстановить бесплатно','primary'):
+  btn('tariffs',paid?'Продлить':'Выбрать тариф','primary')+(paid?btn('cancelPlan','Отменить подписку','endPlan'):'')
+ const waiting=state.orders?.some(o=>!o.event&&o.status==='pending')
+ return '<section class="planPass moneyBox">'+
+   '<div class="passLine">'+icon('crown')+'Моя подписка<span class="passState '+(active()?'on':'')+'">'+planStatus()+'</span></div>'+
+   '<h3>'+(paid?tierName():'Организатор')+'</h3>'+
+   '<b>'+details+'</b>'+
+   (paid&&me.pro>Date.now()&&me.pro<me.until?'<small>PRO до '+date(me.pro,true)+', далее VIP</small>':'')+
+   '<p>'+(paused?'Создание событий отключено. Управление билетами и выплаты доступны.':
+    paid?'Продление '+tierName()+' на 30 дней — '+(pro()?state.proPrice:state.price)+' ₽. Автосписаний нет.':'Создавайте свои события и продавайте билеты. Продление вручную.')+'</p>'+
+   '<div class="planButtons">'+actions+'</div>'+
+   (waiting?btn('tariffs','Проверить незавершённую оплату','wide'):'')+'</section>'
+}
+function confirmPlan(cancel){
+ if(!paidTerm()||cancel===!!me.planCanceled)return go('finance')
+ const command=cancel?'cancelPlan':'restorePlan'
+ const deadline=date(me.until,true)
+ const copy=cancel?
+  '<p>Создание и повторная отправка событий на модерацию'+(pro()?' и продвижение PRO':'')+' отключатся сразу. Опубликованные события, билеты, проверка QR и выплаты сохранятся.</p>'+
+  '<p>Восстановить доступ бесплатно можно до '+deadline+'. Отмена не оформляет возврат денег. Автосписаний нет.</p>'+
+  (state.orders?.some(o=>!o.event&&o.status==='pending')?'<p>У вас есть незавершённый платёж. Если он пройдёт, подписка снова станет активной.</p>':''):
+  '<p>Доступ снова будет действовать до '+deadline+'. Срок останется прежним. Доплачивать не нужно.</p>'
+ show('<section id="planConfirm"><h2>'+(cancel?'Отменить подписку?':'Восстановить подписку?')+'</h2>'+copy+
+   btn('close',cancel?'Оставить подписку':'Назад',cancel?'wide primary':'wide')+
+   btn('applyPlan',cancel?'Да, отменить подписку':'Восстановить бесплатно',cancel?'wide danger':'wide primary')+'</section>')
+ const expected={account:me.id,until:me.until,revision:me.planRevision||0}
+ $('#planConfirm [data-do=applyPlan]').onclick=()=>save(command,expected)
+}
+function rehearsalReport(){
+ // Only synthetic guests added by the signed-in organizer in the standalone file.
+ const events=state.events.filter(e=>hosted(e)&&e.demoGuests?.length&&e.status==='approved').map(e=>{
+  const prices=e.demoGuests.map(g=>g.tier==='VIP'?e.vip:e.price)
+  return {title:e.title,date:e.date,sold:prices.length,gross:prices.reduce((s,p)=>s+p*100,0),
+   fees:prices.reduce((s,p)=>s+ticketFee(p),0),returned:0,reviewing:0,retained:0}
+ })
+ const sum=k=>events.reduce((s,e)=>s+e[k],0)
+ return {events,sold:sum('sold'),gross:sum('gross'),fees:sum('fees'),net:sum('gross')-sum('fees'),returned:0,reviewing:0}
+}
+function earningsCard(r){
+ const share=x=>100*x/Math.max(1,r.gross)
+ const mode=offline?'Учебные билеты':state.room?'Тестовая комната':state.test?'Тестовый магазин':'За всё время'
+ return '<section class="moneyBox earnings"><div class="passLine">'+icon('ticket')+'Доход с билетов<small>'+mode+'</small></div>'+
+  '<strong id="earned">'+rub(r.net)+'</strong><small>После комиссии и возвратов · до налогов</small>'+
+  '<div class="splitRevenue" aria-hidden="true"><i style="width:'+share(r.net)+'%"></i><i style="width:'+share(r.fees)+'%"></i><i style="width:'+share(r.returned+r.reviewing)+'%"></i></div>'+
+  moneyLine('Продажи · '+r.sold+' бил.',r.gross)+moneyLine('Комиссия сервиса',-r.fees||0)+
+  moneyLine('Возвращено',-r.returned||0)+(r.reviewing?moneyLine('Возвраты на проверке',-r.reviewing):'')+
+  '<p>'+(offline?'Демобилеты · комиссия '+feeLabel()+'. Выплаты недоступны.':
+    'Комиссия для новых продаж — '+feeLabel()+'. Для проданных билетов действует ставка на момент заказа.')+'</p></section>'
 }
 
 async function financePage(){
  const user=me.id
- page.innerHTML='<div class="box" id="loadingMoney">Получаем данные о продажах…</div>'
+ page.innerHTML='<div class="bar title financeTitle"><h2>Подписка и доход</h2><div>'+btn('refreshMoney','Обновить','clear')+btn('account','В профиль')+'</div></div>'+
+  '<div class="subscriptionGrid">'+subscriptionCard()+'<div id="earnings"><div class="moneyBox" role="status" id="loadingMoney">Получаем данные о продажах…</div></div></div><div id="settlements"></div>'
  const marker=$('#loadingMoney')
  try{
   let report
@@ -16527,28 +16747,29 @@ async function financePage(){
    const response=await fetch('/api/finance',{cache:'no-store'})
    if(!response.ok)throw Error()
    report=await response.json()
+   if(report.owner!==user)throw Error()
   }
   if(!marker.isConnected||me?.id!==user)return
-  const sales=report?.events||[]
+  const income=report||rehearsalReport()
+  const sales=income.events
   const canRequest=report&&report.balance>0&&!report.reserved
-  const heading='<div class="bar title"><h2>Финансы</h2>'+btn('account','В профиль','clear')+'</div>'
-  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h2>Доход от событий</h2><p>Рассчитайте выручку для своей встречи. На сервере здесь появятся реальные продажи, возвраты и заявки на выплату.</p>'+btn('create','Создать событие','primary')+'</section>':
+  const main=offline?'<section class="moneyBox wallet"><small>Деморежим</small><h3>Как проверить расчёт</h3><p>Добавьте тестовую вечеринку в профиле. Доход считается по тарифам вымышленных гостей. Реальных списаний и выплат здесь нет.</p>'+
+   (active()&&state.events.some(hosted)?btn('account','Мои события','wide'):active()?btn('sampleEvent','Добавить тестовую вечеринку','wide primary'):canceledTerm()?btn('restorePlan','Восстановить доступ','wide'):btn('tariffs','Попробовать подписку','wide'))+'</section>':
    '<section class="moneyBox wallet"><small>'+(state.test?'Тестовый магазин · ':'')+'Доступно к выплате</small><h2>'+rub(Math.max(0,report.balance))+'</h2>'+
    (report.balance<0?moneyLine('К зачёту из будущих продаж',-report.balance):'')+
    moneyLine('Ожидает начисления',report.held-report.retained)+(report.retained?moneyLine('Удержано до ручной сверки',report.retained):'')+moneyLine('В заявках',report.reserved)+moneyLine('Переведено',report.sent)+
    (canRequest?btn('payoutRequest','Запросить выплату','primary wide',report.balance):'')+
    '<p>Сумма доступна через 24 часа после начала события. Открытые возвраты исключены из расчёта.</p></section>'
-  const breakdown=report?'<section class="moneyBox"><h3>За всё время</h3>'+moneyLine('Продажи билетов',report.gross)+
-   moneyLine('Возвращено',report.returned)+moneyLine('Возврат на проверке',report.reviewing)+moneyLine('Комиссия',report.fees)+moneyLine('Начислено',report.net)+
-   (sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':'')+'</section>':''
-  page.innerHTML=heading+'<div class="walletGrid">'+main+breakdown+calculator()+'</div>'+
-   (offline?reportExample():sales.length?incomeGraph(report):'')+
+  const download=report&&sales.length?'<a class="reportLink" href="/api/finance.csv" download>Скачать отчёт CSV ↓</a>':''
+  $('#earnings').innerHTML=earningsCard(income)
+  $('#settlements').innerHTML='<div class="walletGrid">'+main+calculator()+'</div>'+download+
+   hostPanel()+(sales.length?incomeGraph(income):'')+
    (sales.length?'<h3 class="stamp">По событиям</h3>'+sales.map(eventReport).join(''):'')+
    (report?.history.length?'<h3 class="stamp">История выплат</h3><section class="moneyBox">'+report.history.map(t=>transferRow(t)).join('')+'</section>':'')
   $('.estimator').oninput=calculate
   calculate()
  }catch{
-  if(marker.isConnected)page.innerHTML='<div class="box">Не удалось загрузить расчёты. '+btn('finance','Повторить','primary')+'</div>'
+  if(marker.isConnected)marker.innerHTML='Не удалось загрузить расчёты. '+btn('refreshMoney','Повторить','primary')
  }
 }
 
@@ -16564,14 +16785,16 @@ function profile(){
  page.innerHTML=`<div class="profileTop"><h2>Мой профиль</h2>${state.events.some(hosted)?btn('studio',icon('grid')+' Организатор','studioLink'):''}${btn('logout','Выйти из аккаунта')}</div>${ownerShortcuts()}<section class="profile shade" data-frame="${esc(state.prefs?.frame)}">${state.background?'<img class="posterFile" src="'+(offline?esc(state.background):'/background')+'" alt="">':photo(me.cover)}${avatar(me)}
  <h2>${esc(me.name)}</h2>${state.myHandle?'<b>@'+esc(state.myHandle)+'</b>':''}<div class="break">${state.room?'':esc(me.city)+' · '+esc(me.email)+' · '}Профиль №${me.id}</div><p class="${me.verified?'verified':''}">${mailLabel()}</p><p>${esc(me.bio)}</p>
  <div class="taste">${[state.prefs?.styles,me.interests].filter(Boolean).join(',').split(',').map(s=>s.trim()).filter(Boolean).map(s=>'<span>'+esc(s)+'</span>').join('')}</div><p> ${me.music?'<a target="_blank" rel="noopener" href="'+esc(me.music)+'">♫ Моя музыка</a>':''}</p>
- <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit','Оформить профиль')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Финансы')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
+ <div class="actions">${(offline?!me.demoVerified&&!me.admin:!state.room&&!me.verified)?btn('verifyMail','Подтвердить почту'):''}${state.telegram&&!state.linked?btn('telegram','Привязать Telegram'):''}${btn('edit',icon('spark')+' Оформить профиль','primary')}${btn('privacyCenter','Данные и правила')}${btn('finance',icon('ticket')+' Подписка и доход')}${offline||state.room?'':btn('security','Безопасность')}${offline?(me.admin?btn('demo','Вернуться к участнику'):btn('demoAdmin','Демо админки')):''}</div></section>
 
- ${profileLinks()}${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
- <div class="box bar membership"><div><h3>${icon('crown')} ${pro()?'PRO до '+date(me.pro,true)+' · ':''}Подписка организатора</h3>${active()?'Активна до '+date(me.until,true):'Создавайте свои события за '+price()+' на 30 дней'}</div>
- ${btn('plan',active()?'Продлить':'О подписке','primary')}</div>
+ ${ticketShortcut(state.events)}${profileLinks()}
+ <div class="myActions">${btn('followedCreators',icon('users')+' Мои подписки')}${btn('jumpHistory',icon('clock')+' История')}${btn('chats',icon('talk')+' Чаты')}${btn('privacyCenter',icon('sliders')+' Настройки')}</div>
+ ${milestones()}<div class="achieve"><span>Уровень ${1+Math.floor(state.events.filter(e=>e.used).length/3)}</span><span>Посещено · ${state.events.filter(e=>e.used).length}</span><span>${state.events.some(hosted)?'★ Организатор':'Участник'}</span><span>Подписчики · ${state.followers||0}</span><span>Подписки · ${state.following?.length||0}</span></div>
+ <div class="box bar membership"><div><h3>${icon('crown')} Подписка организатора</h3>${paidTerm()?tierName()+' · '+(active()?'до '+date(me.until,true):'Отменена'):planStatus()}</div>
+ ${btn('finance','Управление и доход','primary')}</div>
  <section class="bar box"><div><h3>${icon('users')} Друзья и компания</h3>${state.discover?'Друзей · '+state.people.filter(p=>p.accepted).length:'Найдите тех, кто разделяет ваши интересы'}</div>${btn('circle','Открыть')}</section>
  ${supportPanel()}${hostPanel()}${orderHistory()}
- <details class="box"><summary>Витрина и история посещений</summary>
+ <details class="box" id="myVisits"><summary>Витрина и история посещений</summary>
  <p>${state.events.some(e=>e.used)?'Первый выход':'Первый выход · после проверки билета на входе'}${state.events.some(hosted)?' · Организатор':''}</p>
  ${state.events.filter(e=>e.used).sort((a,b)=>b.date-a.date).map(e=>btn('detail',esc(e.title)+' · '+date(e.date,true),'wide',e.id)).join('')||'Пока нет посещений'}</details>
  ${organizerPanel()}<div class="title bar"><h2>Мои события</h2>${btn('create','＋ Создать','primary')}</div>`+grid(state.events.filter(hosted))
@@ -16722,7 +16945,7 @@ function create(e,template){
 }
 function admin(){
  const queue=state.events.filter(e=>(e.status==='pending'||e.revision)&&e.date>Date.now())
- page.innerHTML=`<h2>Управление сайтом</h2>${supportPanel()}${hostQueue()}${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
+ page.innerHTML=`<h2>Управление сайтом</h2><div class="adminLaunch">${btn('casesDesk',icon('sliders')+' Жалобы · '+state.reports.length,'primary')}${btn('jumpQueue',icon('grid')+' На проверке · '+queue.length)}</div>${supportPanel()}${hostQueue()}${safetyBox()}${dashboard()}${financeAdmin()}${moderation()}<div id="approvalQueue" class="box">На проверке: ${queue.length} · Аккаунтов: ${state.users.length} · Активных подписок: ${state.users.filter(u=>u.until>Date.now()).length}</div>
  ${queue.length?grid(queue):'<p>Все заявки рассмотрены.</p>'}
  <details class="box"><summary>Участники и подписки</summary>${state.users.map(u=>`<div class="bar"><p>#${u.id} · ${esc(u.name)}<br>${u.until>Date.now()?'VIP до '+date(u.until,true):'Нет подписки'}</p>${u.trusted?btn('revokeHost','Отозвать проверку','',u.id):''}${u.admin?'Администратор':btn(u.blocked?'unblock':'block',u.blocked?'Разблокировать':'Заблокировать','',u.id)}</div>`).join('')}</details>
  <details class="box"><summary>Последние платежи</summary>${state.sales.map(o=>'<p>#'+o.user+' · '+o.amount+' ₽ · '+payments[o.status]+' · '+date(o.created,true)+'</p>').join('')||'<p>Платежей пока нет</p>'}</details>
@@ -16762,6 +16985,14 @@ async function save(action,data={}){
   modal.close()
   await load()
   if(['second','login','register','demo','profile','create','demoPay','roomPlan','verify'].includes(action))go('account')
+  if(action==='cancelPlan'||action==='restorePlan'){
+   if(me?.id===data.account)notify(action==='cancelPlan'?'Подписка отменена':'Доступ восстановлен')
+   return
+  }
+  if(action==='applyHost'&&data.kind==='npd'||action==='checkNpd'||action==='manualNpd'){
+   const item=state.checks?.find(c=>c.user===(data.id||me?.id))
+   if(item)return show('<h2>Самозанятость</h2>'+npdCard(item,!!me.admin)+btn('close','Закрыть','wide'))
+  }
   if(action.startsWith('support'))return helpThread(result.thread||data.id||state.cases[0].id)
   if(['circleJoin','circleQuit','befriend','dropFriend','acceptFriend'].includes(action))return circle()
   if(action==='sampleEvent'||action==='demoGuest'){
@@ -16827,6 +17058,7 @@ async function save(action,data={}){
   }
   if(action==='story')notify('История отправлена на проверку')
   if(action==='queue'||action==='unqueue')notify(action==='queue'?'Вы в листе ожидания':'Ожидание отключено')
+  if(['reopen','resolve'].includes(action))return casesDesk(action==='resolve'?'history':'open')
   if(action==='report')notify('Жалоба отправлена')
   if(data.event||action==='demoBuy'||action==='join'){
    go('plans')
@@ -16845,6 +17077,10 @@ async function save(action,data={}){
    state={me:null,events:[],alerts:[],mail:state.mail,telegram:state.telegram,legalRevision:state.legalRevision}
    refreshCities();render()
    auth();error(Error('Сессия истекла. Войдите снова.'))
+  }else if(['cancelPlan','restorePlan'].includes(action)&&e.status===409){
+   modal.close()
+   await load().catch(error)
+   notify('Статус подписки изменился. Проверьте кабинет.')
   }else if(action==='verify'&&!modal.open){
    show('<h2>Проверка не завершена</h2><p>'+esc(e.message)+'</p>'+
     (e.status===404?'':btn('retryVerify','Проверить ещё раз','primary wide'))+
@@ -16872,6 +17108,13 @@ document.addEventListener('click',async ev=>{
   case 'copyEvent':return copyEvent()
   case 'sendEvent':return sendEvent(id)
   case 'savePoster':return savePoster(id)
+  case 'npdForm':return npdForm()
+  case 'checkNpd':case 'manualNpd':{
+   const c=state.checks.find(c=>c.user===id)
+   if(!c||offline)return
+   if(action==='manualNpd'&&!confirm('На сайте ФНС лично проверен ИНН '+c.inn+' за '+state.npdDay+' по Москве и получен положительный ответ? Действие записывается в журнал.'))return
+   return save(action,{id,consentStamp:c.consentStamp,checked:true})
+  }
   case 'hostForm':return hostForm()
   case 'trust':if(confirm('Данные сверены в реестре ФНС, полномочия заявителя подтверждены?'))return save(action,{id,checked:true});return
   case 'refuseHost':case 'revokeHost':return show('<h2>Решение по заявке</h2><form data-form="'+action+'" data-id="'+id+'">'+input('Причина','reason','',240)+submit('Подтвердить')+'</form>')
@@ -16923,6 +17166,23 @@ document.addEventListener('click',async ev=>{
   case 'explain':return explainMatch(id)
   case 'skipShow':skippedShows.add(id);modal.close();render();return
   case 'restoreShows':skippedShows.clear();return render()
+  case 'casesDesk':return casesDesk()
+  case 'jumpQueue':return $('#approvalQueue')?.scrollIntoView({block:'start'})
+  case 'caseDecision':return save('resolve',{id,decision:b.closest('article').querySelector('select').value})
+  case 'reopen':return save('reopen',{id})
+  case 'jumpHistory':{
+   const visit=$('#myVisits')
+   if(visit){visit.open=true;visit.scrollIntoView({block:'start'})}
+   return
+  }
+  case 'followedCreators':{
+   const list=new Map()
+   for(const e of state.events)if(e.status==='approved'&&state.following?.includes(e.owner)&&(!list.has(e.owner)||published(e)&&!published(list.get(e.owner))))list.set(e.owner,e)
+   show('<h2>Мои подписки</h2><p class="localHint">Организаторы, чьи события доступны вам сейчас.</p>'+
+    ([...list.values()].map(e=>btn('hostPage',artwork(e)+'<span>'+esc(e.host)+'<small>В афише · '+visible().filter(x=>x.owner===e.owner).length+'</small></span>'+icon('right'),'wide chatLine',e.id)).join('')||
+    '<p>Здесь появятся организаторы, на которых вы подпишетесь со страницы события.</p>'+btn('home','Смотреть афишу','primary wide')))
+   return
+  }
   case 'quickNav':return quickNav()
   case 'top':return window.scrollTo(0,0)
   case 'resetSearch':seatsOnly=false;orderBy='date';$('#query').value='';filterMode='all';category=chosen='';period=cost=offset=slide=0;render();$('#query').focus();return
@@ -17162,6 +17422,10 @@ document.addEventListener('click',async ev=>{
   case 'historyMore':return searchHistory($('#historyBox'),true)
   case 'guestFilter':{const panel=$('#guestPanel');if(panel){panel.filter=b.dataset.id;renderGuests(panel)}return}
   case 'plan':return plan()
+  case 'tariffs':return plans()
+  case 'cancelPlan':case 'restorePlan':return confirmPlan(action==='cancelPlan')
+  case 'applyPlan':return
+  case 'refreshMoney':return load().catch(error)
   case 'edit':return edit()
   case 'password':return show('<h2>Смена пароля</h2><form data-form="password">'+input('Текущий пароль','old','',128,'password')+input('Новый пароль','password','',128,'password','minlength="10" required')+submit('Изменить пароль')+'</form>')
   case 'detail':return details(eventBy(id))
@@ -17256,6 +17520,7 @@ document.addEventListener('submit',async ev=>{
   if(data.email)data.email=data.email.trim().toLowerCase()
   if(data.password&&!data.password.trim())throw Error('Пароль не может состоять только из пробелов')
   if(action==='applyHost'){
+   data.npdConsent=!!data.npdConsent
    data.disclose=!!data.disclose
    data.legalRevision=state.legalRevision
   }
@@ -17341,7 +17606,7 @@ document.body.insertAdjacentHTML('beforeend','<button id="toTop" data-do="top" a
 window.addEventListener('scroll',()=>{$('#toTop').hidden=scrollY<innerHeight||section==='map'},{passive:true})
 $('#city').onchange=()=>{if(section==='venues')category='';if(section==='map'){atlas.target=0;mapMode='all';return manualAtlas()}filter()}
 let mapInstance, dialogMap, mapMode='all', filterMode='all'
-const pro=()=>me?.pro>Date.now()
+const pro=()=>active()&&me.pro>Date.now()
 function schematic(map,points){
  const cities=[
   {name:'Москва',center:[55.752,37.617],
@@ -17460,6 +17725,7 @@ function plans(){
  const option=(tier,amount,text)=>'<section class="tariff '+tier+'"><div>'+icon('crown')+tier+'</div><h3>'+amount+' ₽ <small>/ 30 дней</small></h3><p>'+text+'</p>'+
  (!me?btn('resumePlan','Войти','primary wide'):offline||state.room?btn('subscribe','Попробовать '+tier,'primary wide',tier):!state.payments?'<small>Магазин пока не подключён</small>':pending?pending.tier===tier?btn('subscribe','Продолжить оплату','primary wide',tier)+btn('verify','Проверить оплату','wide'):'Сначала завершите текущий заказ':btn('subscribe','Выбрать '+tier,'primary wide',tier))+'</section>'
  show('<h2>Организаторам</h2><p>30 дней доступа, без автоматических списаний. Билеты оплачиваются отдельно.</p>'+
+ (me?btn('finance','Моя подписка и доход','wide'):'')+
  (offline||state.test?'<p class="badge">Деморежим · без реальных платежей</p>':'')+
  '<div class="tariffs">'+
  option('VIP',state.price,'Публикация после модерации, тарифы, промокоды, гости, статистика и проверка QR.')+
@@ -17525,8 +17791,7 @@ async function sendmail(data){
 function moderation(){
  return '<details class="box"><summary>Жалобы и фотографии</summary>'+
  (state.stories||[]).map(s=>'<p>'+esc(s.title)+' · '+esc(s.body)+'</p>'+(s.approved?'':btn('publishStory','Опубликовать','',s.id))+btn('removeStory','Снять','',s.id)).join('')+
- (state.reports||[]).map(r=>'<p>Событие №'+r.event+' · '+esc(r.reason)+'</p>'+btn('detail','Открыть','',r.event)+btn('resolve','Закрыть жалобу','',r.id)).join('')+
-
+ btn('casesDesk','Открыть жалобы · '+state.reports.length,'wide')+
  state.users.filter(u=>u.photo&&!u.avatar_ok).map(u=>'<p>'+esc(u.name)+'</p><img width="100" src="/avatar/'+u.id+'">'+btn('photoOk','Одобрить','',u.id)+btn('photoRemove','Удалить','',u.id)).join('')+'</details>'
 }
 
@@ -17827,6 +18092,9 @@ async function pollSession(){
    return
   }
   if(fresh.alerts?.[0]?.id>(state.alerts?.[0]?.id||0))notify([fresh.alerts[0].body,fresh.alerts[0].title].filter(Boolean).join(' · '))
+  if(!modal.open&&['account','finance'].includes(section)&&fresh.me?.planRevision!==me?.planRevision){
+   state=fresh;me=fresh.me;render();return
+  }
   if(syncWallet(fresh))return
   if(section==='map'&&!busy){
    const snapshot=s=>JSON.stringify(s.events.map(e=>[e.id,e.date,e.lat,e.lng,e.place,e.status,e.used,e.helper,e.remaining,e.price,e.title,e.city,e.joined,e.host,e.liked,e.companions]))
@@ -18107,11 +18375,48 @@ window.addEventListener('popstate',()=>{
  go(location.pathname==='/venues'?'venues':'home')
 })
 
-function hostPanel(){
- if(state.room)return ''
- const item=state.checks?.find(c=>c.user===me.id)
- return '<section class="box bar"><div><h3>Проверка организатора</h3>'+(me.trusted?'✓ Организатор проверен':item?.status==='pending'?'Заявка на рассмотрении':esc(item?.reason||'Подайте заявку от ИП или организации.'))+'</div>'+(!me.trusted&&item?.status!=='pending'?btn('hostForm','Подать заявку','primary'):'')+'</section>'
+const npdLink='<a class="reportLink" href="https://npd.nalog.ru/check-status/" target="_blank" rel="noopener noreferrer">Проверить на сайте ФНС ↗</a>'
+function npdCard(c,admin=false){
+ const outdated=c.npdDay&&c.npdDay!==state.npdDay
+ const valid=!outdated&&c.npdState==='yes'
+ const title=offline?'Учебная заявка · ФНС не запрашивалась':outdated?'Обновите статус за сегодня':
+  ({yes:'НПД подтверждён',no:'По этому ИНН НПД не подтверждён',waiting:'Проверка начата',unknown:'Сервис ФНС не ответил'})[c.npdState]||'Проверка ещё не выполнена'
+ const actions=offline||valid?'':btn('checkNpd','Обновить статус НПД','',c.user)+
+  (admin&&c.npdState==='unknown'&&!outdated?btn('manualNpd','Записать ручную сверку','',c.user):'')
+ return '<div class="npdStatus"><b>'+title+'</b>'+
+  (c.npdDay?'<small>'+esc(c.npdDay)+' · Москва'+(c.npdSource==='manual'?' · сверил администратор':'')+'</small>':'')+
+  '<p>'+(offline?'Статус можно проверить в серверной версии.':valid?'Статус действует до конца дня по Москве. Для платных продаж обновляйте его ежедневно.':'Для платных продаж и выплат нужна положительная проверка за сегодня.')+'</p>'+
+  '<div class="actions">'+actions+npdLink+'</div></div>'
 }
+function hostPanel(){
+ if(state.room||offline&&me.admin)return ''
+ const c=state.checks?.find(c=>c.user===me.id)
+ const processing=me.trusted||c?.status==='pending'
+ return '<section class="box hostVerify"><h3>Проверка организатора</h3><p>'+
+  (me.trusted?'Организатор проверен':c?.status==='pending'?'Заявка на рассмотрении. Администратор отдельно сверит личность и реквизиты.':esc(c?.reason||'Выберите, от чьего имени будете продавать билеты.'))+'</p>'+
+  (processing?c?.registry==='НПД'?npdCard(c):'':'<div class="actions">'+btn('npdForm','Самозанятый без ИП','primary')+btn('hostForm','ИП или организация')+'</div>')+'</section>'
+}
+function npdForm(){
+ if(state.room||!me||offline&&me.admin)return
+ if(!offline&&state.mail&&!me.verified)return mailbox('verify')
+ const demo=offline?'<p>Демо · используются вымышленные данные. Запрос в ФНС не отправляется.</p>':''
+ const fields=offline?'<input type="hidden" name="company" value="Демо"><input type="hidden" name="inn" value="Демо"><p>Учебный профиль · ИНН скрыт</p>':
+  input('Фамилия, имя и отчество (если есть)','company','',140)+
+  input('ИНН физического лица','inn','',12,'text','required inputmode="numeric" pattern="[0-9]{12}" autocomplete="off" placeholder="12 цифр"')+
+  '<label><input name="npdConsent" type="checkbox" required> Разрешаю передавать мой ИНН в ФНС для проверки статуса НПД сегодня и при повторной сверке заявки или действующего профиля продавца.</label>'+
+  legalLink('privacy','Обработка данных')+
+  '<details class="rules" '+(state.live?'open':'')+'><summary>Публичные данные продавца</summary>'+
+  '<p>Для реальных продаж заполните все поля. Укажите адрес для обращений, не адрес закрытого события.</p>'+
+  input('Адрес для обращений','address','',258,'text',state.live?'required':'')+
+  input('Электронная почта','contact','',160,'email',state.live?'required':'')+
+  input('Часы работы','hours','',100,'text',state.live?'required':'')+
+  '<label><input type="checkbox" name="disclose" '+(state.live?'required':'')+'> Разрешаю показывать покупателям ФИО, ИНН, статус продавца, адрес для обращений, почту и часы работы после одобрения.</label></details>'
+ show('<div class="npdIntro"><small>Проверка организатора</small><h2>Самозанятый без ИП</h2>'+demo+
+  '<p>Проверяем статус налога на профессиональный доход (НПД) на сегодня по Москве. Принадлежность ИНН отдельно проверяет администратор.</p></div>'+
+  '<form data-form="applyHost"><input name="kind" type="hidden" value="npd">'+fields+
+  submit(offline?'Создать учебную заявку':'Проверить и отправить заявку')+'</form>'+npdLink)
+}
+
 function hostForm(){
  const disclosure=offline?'':'<details class="rules" '+(state.live?'open':'')+'><summary>Публичные данные продавца</summary>'+
  '<p>Для платных событий нужны официальные реквизиты. Укажите адрес для обращений и рабочие контакты. Не публикуйте частный адрес проведения мероприятия.</p>'+
@@ -18123,8 +18428,10 @@ function hostForm(){
  show('<h2>Проверка организатора</h2><p>'+(offline?'Демо · используйте только вымышленные реквизиты.':'Проверяем формат и контрольные цифры. Сотрудник вручную сверяет данные с реестром ФНС и проверяет полномочия.')+'</p><form data-form="applyHost">'+input('Название компании или ИП','company','',140)+input('ИНН','inn','',12,'text','required inputmode="numeric" pattern="[0-9]{10}([0-9]{2})?"')+input('ОГРН или ОГРНИП','registry','',15,'text','required inputmode="numeric" pattern="[0-9]{13}([0-9]{2})?"')+disclosure+submit('Отправить на проверку')+'</form>')
 }
 function hostQueue(){
- const pending=state.checks?.filter(c=>c.status==='pending')||[]
- return pending.length?'<section class="box"><h3>Проверка организаторов · '+pending.length+'</h3>'+pending.map(c=>'<p class="break">'+esc(c.company)+' · '+esc(c.name)+' №'+c.user+'<br>ИНН '+esc(c.inn)+' · ОГРН / ИП '+esc(c.registry)+'</p>'+(c.contact?'<p class="break">Для покупателей · '+esc(c.address)+' · '+esc(c.contact)+' · '+esc(c.hours)+'</p>':'')+'<div class="actions"><a href="https://egrul.nalog.ru/" target="_blank" rel="noopener noreferrer">Реестр ФНС ↗</a>'+btn('trust','Подтвердить','primary',c.user)+btn('refuseHost','Отклонить','',c.user)+'</div>').join('')+'</section>':''
+ const pending=state.checks?.filter(c=>c.status==='pending'||c.registry==='НПД'&&c.status==='approved'&&
+   (c.npdDay!==state.npdDay||c.npdState!=='yes'))||[]
+ return pending.length?'<section class="box"><h3>Проверка организаторов · '+pending.length+'</h3>'+pending.map(c=>'<p class="break">'+esc(c.company)+' · '+esc(c.name)+' №'+c.user+'<br>ИНН '+esc(c.inn)+(c.registry==='НПД'?' · Самозанятый</p>'+npdCard(c,true):' · ОГРН / ИП '+esc(c.registry)+'</p>')+(c.contact?'<p class="break">Для покупателей · '+esc(c.address)+' · '+esc(c.contact)+' · '+esc(c.hours)+'</p>':'')+(c.status==='pending'?'<div class="actions">'+(c.registry==='НПД'?'':'<a href="https://egrul.nalog.ru/" target="_blank" rel="noopener noreferrer">Реестр ФНС ↗</a>')+
+ (c.registry!=='НПД'||c.npdDay===state.npdDay&&c.npdState==='yes'?btn('trust','Подтвердить','primary',c.user):'')+btn('refuseHost','Отклонить','',c.user)+'</div>':'')).join('')+'</section>':''
 }
 
 function supportPanel(){
@@ -18525,6 +18832,40 @@ async function trends(id){
   }
   metric.onchange=period.onchange=paint;paint()
  }catch{curve.innerHTML='Не удалось загрузить данные.'+btn('trends','Обновить','wide',id)}
+}
+
+
+
+function casesDesk(mode='open'){
+ if(!me?.admin)return
+ const labels={reviewed:'Рассмотрено',confirmed:'Нарушение подтверждено',dismissed:'Не подтвердилось',duplicate:'Повторная жалоба',reopened:'Снова на проверке'}
+ show(`<h2>Жалобы</h2><div id="reviewTabs" class="switchRow"><button value="open">В очереди · ${state.reports.length}</button><button value="history">История</button></div>
+ <input id="caseSearch" type="search" aria-label="Поиск по жалобам" placeholder="Номер, событие или причина">
+ <label>Источник<select id="caseSource"><option value="all">Все</option><option value="event">События</option><option value="chat">Чаты</option></select></label>
+ <div id="casesList"></div>`)
+ const search=$('#caseSearch'),source=$('#caseSource'),tabs=$('#reviewTabs')
+ function paint(){
+  const history=mode==='history'
+  for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.value===mode))
+  const list=history?state.reviewLog:state.reports
+  const used=new Set()
+  $('#casesList').innerHTML=(history?'<p class="localHint">Последние 50 решений. Закрытие жалобы не удаляет контент.</p>':'')+
+   ((list||[]).map(r=>{
+    const event=eventBy(r.event)
+    const title=r.title||event?.title||'Событие №'+r.event
+    const kind=r.source==='chat'?'chat':'event'
+    const latest=!used.has(r.id)
+    used.add(r.id)
+    if(source.value!=='all'&&source.value!==kind||!searchText([r.id,title,r.reason].join(' ')).includes(searchText(search.value)))return ''
+    return '<article class="pastShow"><small>№'+r.id+' · '+(kind==='chat'?'Чат':'Событие')+'</small><h3>'+esc(title)+'</h3><p>'+esc(r.reason)+'</p>'+
+      (event?btn('detail','Открыть событие','wide',r.event):'')+
+      (history?'<p>'+esc(labels[r.decision])+'</p><small>'+date(r.stamp,true)+' · Администратор №'+r.actor+'</small>'+
+      (r.closed&&latest?btn('reopen','Вернуть на проверку','wide',r.id):''):
+      '<label>Решение<select>'+Object.entries(labels).filter(([v])=>v!=='reopened').map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select></label>'+btn('caseDecision','Закрыть жалобу','wide primary',r.id))+'</article>'
+   }).join('')||'<p class="localHint">Нет записей по этим условиям.</p>')
+ }
+ tabs.onclick=ev=>{if(ev.target.value){mode=ev.target.value;paint()}}
+ search.oninput=source.onchange=paint;paint()
 }
 
 </script>

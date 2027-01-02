@@ -65,6 +65,7 @@ async function openProfile(action,d){
  profile.legalRevision=DEMO.legalRevision
  profile.legal=DEMO.legal
  profile.promotion=DEMO.promotion
+ profile.feeBps=DEMO.feeBps
  profile.accepted??=record.accepted||[]
  // Older releases allowed a booking under the temporary moderator (id 101).
  // That role never had its own stored profile or wallet.
@@ -99,6 +100,8 @@ async function simulate(action,d){
  const l=signingIn?await openProfile(action,d):action==='logout'?freshLocal():structuredClone(local)
  if(action&&!l.me&&action!=='logout')throw Error('Войдите в аккаунт')
  for(const item of l.events)if(item.status==="scheduled"&&item.releaseAt<=Date.now())item.status="approved"
+ if(['create','sampleEvent','resubmit'].includes(action)&&(l.me.planCanceled||!(l.me.until>Date.now())))
+  throw Error('Для публикации нужна активная подписка')
  const e=l.events.find(x=>x.id===d.id)
  if(l.me?.admin&&['demoBuy','join','leave','demoPay','company','queue','unqueue','apply'].includes(action))
   throw Error('Для этого действия вернитесь к участнику в профиле.')
@@ -110,7 +113,7 @@ async function simulate(action,d){
  }
  let admissionResult
  switch(action){
-  case 'applyHost':l.checks=[{...d,status:'pending',user:l.account.id,name:l.account.name}];break
+  case 'applyHost':l.checks=[{...d,registry:d.kind==='npd'?'НПД':d.registry,status:'pending',user:l.account.id,name:l.account.name}];break
   case 'trust':case 'refuseHost':case 'revokeHost':
    l.account.trusted=action==='trust'
    if(l.checks?.length)Object.assign(l.checks[0],{status:l.account.trusted?'approved':'rejected',reason:d.reason})
@@ -165,7 +168,16 @@ async function simulate(action,d){
    else l.following.push(e.owner)
    break
   case 'report':l.reports.push({id:Date.now(),event:e.id,reason:d.reason});break
-  case 'resolve':l.reports=l.reports.filter(r=>r.id!==d.id);break
+  case 'resolve':case 'reopen':{
+   if(!l.me.admin)throw Error('Нужны права администратора')
+   const record=l.reports.find(r=>r.id===d.id)
+   const closing=action==='resolve'
+   if(!record||!!record.closed===closing)throw Error('Статус уже изменился')
+   record.closed=closing
+   ;(l.reviewLog??=[]).unshift({...record,stamp:Date.now(),actor:l.me.id,decision:closing?d.decision:'reopened'})
+   l.reviewLog=l.reviewLog.slice(0,50)
+   break
+  }
   case 'refund':e.refund=1;l.refunds.push({id:String(e.id),amount:e.amount,remote:'Демо'});break
   case 'refundCheck':case 'refundDeny':{
    const order=l.events.find(x=>String(x.id)===d.order)
@@ -207,7 +219,18 @@ async function simulate(action,d){
    admissionResult={status:'admitted',guest:guest.name,tier:guest.tier,stamp:guest.used}
    break
   }
+  case 'cancelPlan':case 'restorePlan':{
+   const cancel=action==='cancelPlan'
+   if(l.me.id!==l.account.id||l.me.id!==d.account||d.revision!==(l.me.planRevision||0)||
+      l.me.until!==d.until||l.me.until<=Date.now()||!!l.me.planCanceled===cancel)
+    throw Error('Подписка изменилась или истекла. Обновите кабинет.')
+   l.me.planCanceled=cancel
+   l.me.planRevision=d.revision+1
+   break
+  }
   case 'demoPay':
+   l.me.planCanceled=false
+   l.me.planRevision=(l.me.planRevision||0)+1
    if(d.tier==='PRO')l.me.pro=Math.max(Date.now(),l.me.pro||0)+30*86400000
    l.me.until=Math.max(Date.now(),l.me.until)+30*86400000
    l.orders.unshift({user:l.me.id,status:'paid',tier:d.tier,amount:d.tier==='PRO'?l.proPrice:l.price,created:Date.now()})
@@ -285,8 +308,15 @@ async function simulate(action,d){
  local=l
  if(admissionResult)return admissionResult
  const view=structuredClone(l)
+ if(view.me&&view.me.until<=Date.now())view.me.planCanceled=false
+ if(!view.me?.admin){view.reports=[];view.reviewLog=[]}
+ else{
+  view.reviewLog=(view.reviewLog||[]).map(r=>({...r,closed:view.reports.some(x=>x.id===r.id&&x.closed)}))
+  view.reports=view.reports.filter(r=>!r.closed).reverse()
+ }
  for(const item of view.events){
   if(item.owner===l.account.id){
+   if(l.account.planCanceled||!(l.account.pro>Date.now()))item.promoted=false
    const fields=l.publicFields||[]
    item.handle=fields.includes('handle')?l.myHandle:null
    item.bio=fields.includes('bio')?l.account.bio:''

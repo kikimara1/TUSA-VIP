@@ -2,7 +2,7 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
-const file=process.env.TUSA_TEST_HTML||path.join(__dirname,'TUSA-Neon-v47.html')
+const file=process.env.TUSA_TEST_HTML||path.join(__dirname,'TUSA-Neon-v52.html')
 const url='http://127.0.0.1:3100/afisha'
 async function check(browser,width){
  const page=await browser.newPage({viewport:{width,height:width<640?844:1024},locale:'ru-RU',timezoneId:'Europe/Moscow',reducedMotion:'reduce',serviceWorkers:'block'})

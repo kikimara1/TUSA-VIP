@@ -689,3 +689,140 @@ dialog:has(#creatorPage){width:min(780px,96%)}
 .card .explain{margin-top:8px;font-size:13px;color:var(--lilac);padding:8px 0}
 .card .explain svg{width:16px;height:16px}
 
+
+
+.adminLaunch{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.adminLaunch svg{width:18px;height:18px}
+#caseSearch{width:100%}
+#casesList .pastShow{margin-top:16px;border:1px solid var(--line);border-radius:16px;background:#ffffff04}
+#casesList .pastShow p{white-space:pre-line;font-size:15px}
+
+
+
+#page>.profile{isolation:isolate;border-radius:26px;overflow:hidden;padding:clamp(22px,3vw,44px);border:1px solid #ffffff0f}
+#page>.profile:after{background:linear-gradient(90deg,#0c0918ed 0%,#160d288f 50%,transparent 100%),linear-gradient(0deg,#0a0814cf 2%,transparent 96%)}
+#page>.profile h2{margin-bottom:5px;font-weight:800;letter-spacing:-.05em;overflow-wrap:anywhere}
+#page>.profile p:empty{display:none}
+#page>.profile>p:not(:empty){max-width:670px;overflow-wrap:anywhere}
+#page>.profile .actions button{min-height:44px;background:#14121fc2;border:1px solid #ffffff29;backdrop-filter:blur(16px);color:white;gap:6px}
+#page>.profile .actions button.primary{background:var(--accent);color:var(--ink)}
+#page>.profile .actions button:hover{border-color:var(--accent)}
+#page>.profile .actions svg,.myActions svg{width:18px;height:18px}
+#page>.profile .taste span{background:#e5cfff1c;color:#f6eeff}
+.profileLinks{margin-block:16px}
+.profileLinks button{min-height:98px;background:linear-gradient(130deg,#251d36,#17171d);position:relative}
+.profileLinks button:after{content:'↗';position:absolute;right:13px;top:11px;color:#c5b5e7;font-size:17px}
+.myActions{display:flex;flex-wrap:wrap;gap:8px}
+.myActions button{background:#ffffff08;border:1px solid var(--line);font-size:14px;min-height:45px}
+.myActions svg{color:var(--lilac)}
+.myActions button:hover{background:#ffffff16}
+.milestones .earned{background:linear-gradient(125deg,#243222,#17171e)!important}
+dialog:has(#messages){width:min(650px,96%)}
+#messages{scrollbar-color:#514367 transparent;scrollbar-width:thin}
+#messages .msg{border:1px solid var(--line);padding:14px 16px}
+#messages .msg.mine{background:linear-gradient(140deg,#392759,#302346)}
+#messages .msg .original{line-height:1.55}
+#chatForm{padding-top:12px;border-top:1px solid var(--line)}
+#roomInfo .clear{font-size:13px;color:var(--lilac)}
+#studio,#myVisits,#approvalQueue{scroll-margin-top:16px}
+@media(max-width:680px){
+ #page>.profile{padding:21px 17px;border-radius:22px}
+ #page>.profile .actions,.myActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #page>.profile .actions button,.myActions button{min-height:46px;font-size:12px;padding:8px;white-space:normal;overflow-wrap:anywhere}
+ #page>.profile .actions button.primary{grid-column:span 2;grid-row:1}
+ #page>.profile .actions button:last-child:nth-child(even):not(.primary){grid-column:span 2}
+ .profileLinks button{min-height:84px}
+ .profileLinks button:after{display:none}
+ #roomInfo{gap:4px}
+ #roomInfo .clear{font-size:12px}
+ #chatForm button.primary{padding:11px 12px}
+ #studio .saleRow{flex-wrap:wrap}
+ .saleRow .actions{max-width:100%}
+ .adminLaunch button{flex:auto;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .myActions button,.milestones>div+div>div,.chatLine{transition:background .22s ease,transform .22s ease,border-color .22s ease}
+ .creatorBanner,.curveBars,.milestones,.adminLaunch{animation:enterCard .24s ease-out}
+ .myActions button:active,.chatTabs button:active{transform:scale(.97)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Organizer membership and settlement statement */
+.financeTitle>div,.passLine,.planButtons{display:flex;align-items:center;gap:10px}
+.financeTitle>div,.planButtons{flex-wrap:wrap}
+.financeTitle button{font-size:14px}
+.subscriptionGrid{display:grid;grid-template-columns:1fr 1.12fr;gap:16px;margin:20px 0 16px}
+.subscriptionGrid>*{min-width:0}
+.subscriptionGrid .moneyBox{padding:clamp(22px,2.4vw,36px);position:relative;overflow:hidden;height:100%;isolation:isolate}
+.planPass{background:radial-gradient(ellipse at 98% 0%,#8c4ed37a,transparent 58%),linear-gradient(130deg,#372359,#221832 78%);border-color:#bca2ff42;display:flex;flex-direction:column;align-items:flex-start}
+.planPass:before{content:"";z-index:-1;position:absolute;inset:-170px -192px auto auto;width:400px;height:400px;border-radius:50%;background:repeating-radial-gradient(closest-side,transparent 0 12px,#e6c6ff29 13px,transparent 14px);transform:skew(-22deg) rotate(33deg)}
+.passLine{width:100%;font-size:17px;font-weight:750;letter-spacing:-.03em}
+.passLine svg{width:23px;height:23px;color:#d4b8ff}
+.passLine small,.passState{margin-left:auto;font-size:12px;line-height:1.35;letter-spacing:0;color:#c9c4d2;text-align:right;font-weight:600}
+.passState{padding:6px 12px;border-radius:24px;color:#e4ddf2;background:#150c24a1;white-space:nowrap}
+.passState.on{color:var(--accent)}
+.passState.on:before{display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;content:"";margin:0 6px 1px 0}
+.planPass h3,.earnings strong{font-size:clamp(36px,3.8vw,60px);font-weight:850;line-height:1.06;letter-spacing:-.055em;margin:28px 0 9px}
+.planPass h3{font-style:italic}
+.planPass b{font-size:16px}
+.planPass>small{margin-top:5px;color:#e0d4f9}
+.planPass p,.earnings p{line-height:1.52;color:#cdc7d9}
+.planButtons{margin-top:auto;padding-top:24px;width:100%}
+.planButtons button{font-size:14px;padding:13px 18px;min-height:44px}
+.planButtons .endPlan{background:#1b11285c;color:#f6eaff;border:1px solid #dcbaff4d}
+.planButtons .endPlan:hover{border-color:#ff9daa;color:#ffbac3}
+#planConfirm p{color:#d5d1df;line-height:1.58}
+.earnings{background:radial-gradient(ellipse at top right,#bbff5411,transparent 55%),#191a21;font-variant-numeric:tabular-nums}
+.earnings strong,.earnings .passLine svg{color:var(--accent)}
+.earnings strong{display:block;font-size:clamp(32px,3.5vw,52px)}
+.earnings .moneyLine{padding:9px 0;font-size:14px}
+.earnings p{font-size:13px;margin:12px 0 0}
+.splitRevenue{height:8px;display:flex;background:#ffffff14;border-radius:10px;overflow:hidden;margin:18px 0 8px}
+.splitRevenue i{background:var(--accent)}
+.splitRevenue i:nth-child(2){background:#b691ff}
+.splitRevenue i:last-child{background:#ff969e}
+.earnings .moneyLine span:before{display:inline-block;content:"";height:8px;width:8px;margin:0 8px 1px 0;background:#b691ff;border-radius:50%}
+.earnings .splitRevenue+.moneyLine span:before{display:none}
+.earnings .moneyLine+.moneyLine+.moneyLine span:before{background:#ff969e}
+#settlements .walletGrid{margin-bottom:16px}
+#settlements .walletGrid>.wallet{margin:0}
+#settlements .wallet h2{color:#fff;font-size:clamp(25px,2.5vw,36px)}
+#settlements .reportLink{display:inline-flex;margin:5px 0 18px}
+#settlements .wallet p+button{margin-top:17px}
+@media(max-width:850px){
+ .subscriptionGrid{grid-template-columns:1fr}
+ .subscriptionGrid .moneyBox{padding:20px}
+ .planPass h3,.earnings strong{margin-top:20px}
+}
+@media(max-width:560px){
+ .financeTitle{align-items:flex-start;gap:6px;flex-direction:column}
+ .financeTitle>div{width:100%;justify-content:space-between}
+ .financeTitle button{padding:8px;font-size:13px}
+ .subscriptionGrid{margin-top:10px;gap:12px}
+ .passLine{gap:7px;font-size:15px}
+ .passLine small,.passState{font-size:11px}
+ .passState{padding:5px 8px}
+ .planPass b{font-size:14px}
+ .planButtons{gap:8px;padding-top:16px}
+ .planButtons button{padding:11px 10px;font-size:13px;flex:auto}
+ .planPass p,.earnings p{font-size:13px}
+}
+@media(max-width:360px){
+ .subscriptionGrid .moneyBox{padding:15px}
+ .passLine{font-size:14px}
+ .passLine svg{width:19px}
+ .planButtons button{width:100%}
+}
+
+.hostVerify{background:linear-gradient(125deg,#2c2143,#191822 75%);margin:18px 0}
+.hostVerify h3,.npdIntro h2{margin:4px 0 10px}
+.npdIntro small,.npdStatus b{color:var(--accent)}
+.npdIntro p,.hostVerify p,.npdStatus p{color:#d1ccda;line-height:1.55;font-size:15px}
+.npdStatus{padding:18px;background:#100e18a8;border:1px solid #ffffff19;border-radius:18px;margin:12px 0}
+.npdStatus small{display:block;color:#c9c4d2;margin-top:8px}
+.npdStatus .actions,.hostVerify .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.npdStatus .reportLink,.npdIntro~.reportLink{font-size:14px;display:inline-block;margin:12px 0}
+.npdIntro~form label:has(input[type=checkbox]){font-size:14px;line-height:1.5}
+@media(max-width:540px){.hostVerify .actions button,.npdStatus .actions button{width:100%;white-space:normal}}
